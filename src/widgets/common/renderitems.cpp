@@ -27,6 +27,7 @@ void Common::renderCanvas(ApplicationContext *context)
 
     const QPointF offsetPos{spatial.offsetPos()};
     canvas->setCanvasBg(canvas->canvasBg());
+    canvas->paintBoardGrid(offsetPos, rendering.zoomFactor());
 
     const QPointF gridOffset{transformer.worldToGrid(offsetPos)};
     const QRectF gridViewport{gridOffset, transformer.viewToGrid(canvas->dimensions())};

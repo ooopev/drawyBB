@@ -254,7 +254,10 @@ void TextTool::keyPressed(ApplicationContext *context)
         m_curItem->setMode(TextItem::Mode::Normal);
         context->uiContext()->keybindManager()->setEnabled(true);
         context->selectionContext()->setShouldRenderHandles(true);
-        context->uiContext()->toolBar()->changeTool(Tool::Type::Selection);
+        auto toolBar = context->uiContext()->toolBar();
+        if (!toolBar->isToolLocked()) {
+            toolBar->changeTool(Tool::Type::Selection);
+        }
         m_curItem = nullptr;
 
         QGuiApplication::inputMethod()->hide();

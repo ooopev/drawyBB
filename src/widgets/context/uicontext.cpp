@@ -10,6 +10,7 @@
 #include "common/renderitems.hpp"
 #include "common/utils/spellcheckhighlighter.hpp"
 #include "components/bottomleftwidgets.hpp"
+#include "components/frame.hpp"
 #include "components/propertybar.hpp"
 #include "components/toolbar.hpp"
 #include "components/topleftwidgets.hpp"
@@ -34,14 +35,20 @@
 #include "tools/ellipsetool.hpp"
 #include "tools/erasertool.hpp"
 #include "tools/freeformtool.hpp"
+#include "tools/highlightertool.hpp"
+#include "tools/lasertool.hpp"
 #include "tools/imagetool.hpp"
 #include "tools/linetool.hpp"
+#include "tools/linedrawingtool.hpp"
 #include "tools/movetool.hpp"
 #include "tools/rectangletool.hpp"
 #include "tools/selectiontool/selectiontool.hpp"
 #include "tools/texttool.hpp"
 #include <KLocalizedString>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <QMenu>
+#include <QToolButton>
 
 UIContext::UIContext(ApplicationContext *context)
     : QObject{context}
@@ -77,6 +84,9 @@ void UIContext::initializeUIContext()
     m_toolBar->addTool(std::make_shared<MoveTool>(m_applicationContext), Tool::Type::Move, i18nc("@action:button", "Move"));
     m_toolBar->addImageTool(std::make_shared<ImageTool>(m_applicationContext));
     m_toolBar->addCustomTool(std::make_shared<CustomTool>(m_applicationContext));
+    m_toolBar->addTool(std::make_shared<HighlighterTool>(m_applicationContext), Tool::Type::Highlighter, i18nc("@action:button", "Highlighter"));
+    m_toolBar->addTool(std::make_shared<LaserTool>(m_applicationContext), Tool::Type::Laser, i18nc("@action:button", "Laser pointer"));
+    m_toolBar->addToolLockButton();
 
     connect(m_toolBar, &ToolBar::toolChanged, this, &UIContext::toolChanged);
     connect(m_toolBar, &ToolBar::toolbarShown, this, [this]() {
@@ -90,6 +100,7 @@ void UIContext::initializeUIContext()
     });
     connect(m_applicationContext->renderingContext(), &RenderingContext::zoomFactorChanged, m_bottomLeftWidgets, &BottomLeftWidgets::zoomFactorChanged);
     m_topLeftWidgets = new TopLeftWidgets(m_actionManager, m_applicationContext->parentWidget());
+    connect(m_topLeftWidgets, &TopLeftWidgets::boardAppearanceChanged, this, &UIContext::slotThemeChanged);
 
     m_propertyManager = new PropertyManager(m_actionManager, m_propertyBar);
     m_propertyBar->setPropertyManager(m_propertyManager);
@@ -122,8 +133,29 @@ bool UIContext::isDarkTheme()
 void UIContext::slotThemeChanged()
 {
     const bool isDark = isDarkTheme();
-    const auto bgColor = isDark ? DrawyGlobalConfig::backgroundColorDark() : DrawyGlobalConfig::backgroundColorLight();
-    m_applicationContext->renderingContext()->setCanvasBackground(bgColor);
+    const KConfigGroup boardConfig(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+    const QString preset = boardConfig.readEntry("Preset", QStringLiteral("system"));
+    QColor bgColor = isDark ? DrawyGlobalConfig::backgroundColorDark() : DrawyGlobalConfig::backgroundColorLight();
+    if (preset == QLatin1String("midnight")) bgColor = QColor("#111b2b");
+    else if (preset == QLatin1String("ocean")) bgColor = QColor("#12313a");
+    else if (preset == QLatin1String("plum")) bgColor = QColor("#302439");
+    else if (preset == QLatin1String("graphite")) bgColor = QColor("#252a31");
+    else if (preset == QLatin1String("paper")) bgColor = QColor("#f5f0e5");
+    QColor accent = isDark ? QColor("#c8b89d") : QColor("#77654f");
+    if (preset == QLatin1String("midnight")) accent = QColor("#d2b37c");
+    else if (preset == QLatin1String("ocean")) accent = QColor("#75c6af");
+    else if (preset == QLatin1String("plum")) accent = QColor("#d3a4c4");
+    else if (preset == QLatin1String("graphite")) accent = QColor("#c4b8a5");
+    else if (preset == QLatin1String("paper")) accent = QColor("#986d4c");
+    else if (preset == QLatin1String("system") && bgColor.hslSaturationF() > 0.12) {
+        accent.setHslF(bgColor.hslHueF(), qMin(0.6, bgColor.hslSaturationF()), bgColor.lightnessF() < 0.5 ? 0.72 : 0.35);
+    }
+    QCoreApplication::instance()->setProperty("drawyBoardAccent", accent);
+    auto rendering = m_applicationContext->renderingContext();
+    rendering->canvas()->setBoardGridEnabled(boardConfig.readEntry("GridEnabled", true));
+    rendering->setCanvasBackground(bgColor);
+    for (auto *frame : m_applicationContext->parentWidget()->findChildren<Frame *>()) frame->update();
+    for (auto *button : m_applicationContext->parentWidget()->findChildren<QToolButton *>()) button->update();
     Q_EMIT themeChanged(isDark);
 }
 
@@ -187,6 +219,7 @@ void UIContext::toolChanged(Tool &tool)
     }
 
     m_lastTool = &tool;
+    canvas->setDrawingCursorEnabled(tool.type() == Tool::Type::Freeform || tool.type() == Tool::Type::Highlighter || tool.type() == Tool::Type::Line);
     canvas->setCursor(tool.cursor());
     canvas->setFocus(Qt::OtherFocusReason);
 
@@ -201,6 +234,8 @@ void UIContext::reset()
 
 void UIContext::showContextMenu() const
 {
+    auto *lineTool = dynamic_cast<LineDrawingTool *>(&toolBar()->curTool());
+    if (lineTool && lineTool->isDrawing()) return;
     const auto menu = new QMenu(m_applicationContext->parentWidget());
     if (toolBar()->curTool().type() == Tool::Type::Selection) {
         const QList<std::shared_ptr<Item>> items = dynamic_cast<SelectionTool &>(toolBar()->curTool()).getItemsUnderCursor(m_applicationContext);
@@ -236,6 +271,7 @@ void UIContext::showContextMenu() const
 
     if (hasSelection) {
         menu->addAction(actionManager()->action(ActionManager::Action::DeleteSelection));
+        menu->addAction(actionManager()->action(ActionManager::Action::DuplicateSelection));
     }
 
     // only show option to select all if everything is not selected

@@ -21,7 +21,11 @@ public:
     void mouseMoved(ApplicationContext *context) override;
     void mouseReleased(ApplicationContext *context) override;
     void cleanup() override;
+    [[nodiscard]] bool isDrawing() const { return m_isDrawing; }
+    void setSmooth(bool smooth) { m_smooth = smooth; }
+    [[nodiscard]] bool isSmooth() const { return m_smooth; }
 
 private:
     bool m_endSet{false};
+    bool m_smooth{true};
 };

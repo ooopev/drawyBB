@@ -12,14 +12,17 @@
 
 ToolButtonsPluginWidget::ToolButtonsPluginWidget(QWidget *parentWidget, QObject *parent)
     : QObject{parent}
-    , mToolButtonSelectPlugin(new ToolButtonSelectPlugin(parentWidget))
+    , mToolButtonSelectPlugin(new ToolButtonSelectPlugin(QStringLiteral("standardforms"), parentWidget))
+    , mPhysicsButton(new ToolButtonSelectPlugin(QStringLiteral("physicsforms"), parentWidget))
     , mToolButtonPlugin(new ToolButtonPlugin(parentWidget))
 {
     mToolButtonSelectPlugin->setFocusPolicy(Qt::NoFocus);
+    mPhysicsButton->setFocusPolicy(Qt::NoFocus);
     mToolButtonPlugin->setFocusPolicy(Qt::NoFocus);
     mToolButtonPlugin->setVisible(false);
 
     connect(mToolButtonSelectPlugin, &ToolButtonSelectPlugin::toolActivated, this, &ToolButtonsPluginWidget::slotToolActivated);
+    connect(mPhysicsButton, &ToolButtonSelectPlugin::toolActivated, this, &ToolButtonsPluginWidget::slotToolActivated);
 }
 
 ToolButtonsPluginWidget::~ToolButtonsPluginWidget() = default;
@@ -27,6 +30,11 @@ ToolButtonsPluginWidget::~ToolButtonsPluginWidget() = default;
 ToolButtonSelectPlugin *ToolButtonsPluginWidget::toolButtonSelectPlugin() const
 {
     return mToolButtonSelectPlugin;
+}
+
+ToolButtonSelectPlugin *ToolButtonsPluginWidget::physicsButton() const
+{
+    return mPhysicsButton;
 }
 
 ToolButtonPlugin *ToolButtonsPluginWidget::toolButtonPlugin() const
@@ -45,6 +53,8 @@ void ToolButtonsPluginWidget::slotToolActivated(const PluginForm::PluginFormInfo
 
     if (item.useCustomIcon) {
         IconManager::instance().setIcon(mToolButtonPlugin, item.iconName);
+    } else if (item.pluginName == QStringLiteral("physicsforms")) {
+        mToolButtonPlugin->setIcon(physicsShapeIcon(item, mToolButtonPlugin->iconSize().width(), mToolButtonPlugin->palette()));
     } else {
         mToolButtonPlugin->setIcon(QIcon::fromTheme(item.iconName));
     }

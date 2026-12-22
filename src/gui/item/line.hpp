@@ -6,6 +6,7 @@
 #include "libdrawygui_export.h"
 
 #include "polygon.hpp"
+#include <QPainterPath>
 
 class LIBDRAWYGUI_EXPORT LineItem : public Item
 {
@@ -18,6 +19,13 @@ public:
     virtual void setEnd(QPointF end);
 
     void setEndWithShift(QPointF end);
+    void setSmooth(bool smooth);
+    [[nodiscard]] bool isSmooth() const { return m_smooth; }
+    [[nodiscard]] const QVector<QPointF> &points() const { return m_points; }
+    void setPoint(int index, QPointF point);
+    void insertPoint(int index, QPointF point);
+    void removePoint(int index);
+    void setPoints(const QVector<QPointF> &points);
 
     void draw(QPainter &painter, const QPointF &offset) override;
 
@@ -42,6 +50,10 @@ protected:
 
 private:
     LIBDRAWYGUI_NO_EXPORT void updateBoundingBox();
+    [[nodiscard]] QPainterPath curvePath() const;
     QPointF m_start{};
     QPointF m_end{};
+    QVector<QPointF> m_points;
+    bool m_autoMidpoint{true};
+    bool m_smooth{true};
 };

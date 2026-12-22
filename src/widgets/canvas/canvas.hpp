@@ -7,6 +7,8 @@
 #include <QNativeGestureEvent>
 #include <QPainter>
 #include <QWidget>
+#include <QElapsedTimer>
+#include <QTimer>
 
 class Canvas : public QWidget
 {
@@ -29,6 +31,9 @@ public:
 
     void paintCanvas(const std::function<void(QPainter &)> &paintFunc);
     void paintOverlay(const std::function<void(QPainter &)> &paintFunc);
+    void paintBoardGrid(const QPointF &worldOffset, qreal zoom);
+    void setBoardGridEnabled(bool enabled);
+    void setDrawingCursorEnabled(bool enabled);
 
     [[nodiscard]] QPixmap canvasPixmap() const;
     [[nodiscard]] QPixmap overlayPixmap() const;
@@ -86,6 +91,15 @@ private:
     QSize m_maxSize;
 
     bool m_isOverlayDirty{false};
+    bool m_boardGridEnabled{true};
+    bool m_drawingCursorEnabled{false};
+    bool m_drawingCursorVisible{false};
+    QPointF m_drawingCursorPos;
+    QElapsedTimer m_cursorPulseClock;
+    QTimer m_cursorPulseTimer;
+
+    void updateDrawingCursor(const QPointF &pos);
+    void pulseDrawingCursor();
 
     void resize();
 };

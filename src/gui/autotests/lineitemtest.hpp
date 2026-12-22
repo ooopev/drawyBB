@@ -22,6 +22,7 @@ private Q_SLOTS:
     void shouldSerialize();
     void shouldTestTransformations();
     void shouldTestIntersects();
+    void shouldPreserveBends();
     void shouldRoundTrip();
     void shouldTestSetEndWithShift();
     void shouldTestTransformHandlers();

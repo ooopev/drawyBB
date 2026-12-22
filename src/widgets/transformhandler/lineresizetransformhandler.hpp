@@ -24,6 +24,7 @@ private:
     enum class ResizeHandleType : int8_t {
         Start,
         End,
+        Point,
         None
     };
 
@@ -32,6 +33,7 @@ private:
     struct ResizeHandle {
         QRectF rect{};
         ResizeHandleType handleType{};
+        int pointIndex{-1};
     };
 
 private:
@@ -43,4 +45,5 @@ private:
     bool m_isActive{false};
 
     ResizeHandleType m_curHandleType{};
+    int m_curPointIndex{-1};
 };

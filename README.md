@@ -1,41 +1,53 @@
-# Drawy
-Your handy, infinite brainstorming tool!
+# Drawy Custom
 
-<img src="./assets/screenshot.png" style="width: 100%" />
+Персональная сборка [Drawy](https://invent.kde.org/graphics/drawy) — бесконечной доски для Linux на Qt 6 и KDE Frameworks 6. Проект сохраняет исходный код Drawy и добавляет инструменты и оформление для учебных заметок, схем и рисования.
 
-Drawy is a lightweight infinite whiteboard built for simplicity and high performance. It includes core features expected from whiteboard tools, such as:
-1. Pressure-sensitive drawing with tablet support
-2. An infinite canvas
-3. Support for images, text, and basic shapes including rectangles, ellipses, arrows, and lines
-4. Exporting drawings as images
-5. Customizable color palette
-6. And many more!
+> **Происхождение:** основа этой ветки — KDE Drawy v1.1.0, коммит [`9619187`](https://github.com/KDE/drawy/commit/9619187240c70538906be8c01c9c4a97fd882685). Официальный проект находится на [invent.kde.org/graphics/drawy](https://invent.kde.org/graphics/drawy); [зеркало на GitHub](https://github.com/KDE/drawy). Эта сборка не является официальным релизом KDE.
 
-### Discuss
-If you wish to discuss anything regarding Drawy, you are welcome to join its Matrix room here: https://go.kde.org/matrix/#/#drawy:kde.org
+## Что добавлено
 
-### Compiling from Source
-#### Using kde-builder
-Drawy can be built using [`kde-builder`](https://develop.kde.org/docs/getting-started/building/kde-builder-compile/)
+| Область | Возможности |
+| --- | --- |
+| Доска | Сетка, привязанная к координатам холста; шесть оттенков фона; акцент курсора, сетки и интерфейса под цвет доски |
+| Рисование | Круглый анимированный курсор, маркер и лазерная указка; плавная кривая и прямые сегменты для инструмента линии; закрепление инструмента |
+| Интерфейс | Анимации выбора инструмента, рамок панелей и масштаба |
+| Изображения | Кэш копий фотографий под текущий экранный размер и остановка таймера рендера в простое |
+| Схемы | Дополнительные физические фигуры на основе открытой библиотеки компонентов электрических цепей |
+
+Настройки доски находятся в кнопке **Board** на верхней панели и в главном меню. Сетка и выбранный оттенок сохраняются между запусками. Сетка служит фоном редактора; при экспорте PNG/SVG используется обычный цвет фона.
+
+## Сборка
+
+Нужны CMake, Ninja, компилятор C++23, Qt **6.10+**, KDE Frameworks **6.19+**, ECM, `libzstd` и зависимости, перечисленные в [CMakeLists.txt](CMakeLists.txt). Следующие команды собирают и устанавливают приложение в `~/.local`:
+
+```bash
+cmake -S . -B build-local -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF \
+  -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+cmake --build build-local -j2
+cmake --install build-local
+"$HOME/.local/bin/drawy"
 ```
-kde-builder drawy
-```
 
-#### Using cmake
-If you have all dependencies installed, you can use cmake to build it:
-```
-git clone https://invent.kde.org/graphics/drawy && cd drawy
-cmake --preset release
-cmake --build build-release
-./build-release/bin/drawy
-```
+Если Drawy уже открыт, закройте и запустите его снова после установки: работающий процесс продолжает использовать прежние библиотеки.
 
-#### Using ASAN
-You may use the `sanitizers.supp` file.
-For example: `LSAN_OPTIONS=suppressions=$PWD/sanitizers.supp drawy`
+## Структура проекта
 
-### Contributing
-Contributions are welcome. Please read the [contributing guide](CONTRIBUTING.md) before opening merge requests.
+- `src/gui` — элементы холста, геометрия, сериализация;
+- `src/widgets` — окно, инструменты, настройки, рендер;
+- `src/plugins/physics` — дополнительные фигуры для физических схем;
+- `assets/physics` — исходная библиотека компонентов и её атрибуция;
+- `doc` — документация исходного Drawy.
 
-### License
-This project uses the GNU General Public License V3.
+Личные доски `*.drawy` в корне репозитория не добавляются в Git. Тестовые файлы внутри `src/` остаются частью проекта.
+
+## Исходники и лицензии
+
+Основной код Drawy распространяется на условиях **GPL-3.0-or-later**. Авторство и лицензии отдельных файлов указаны в SPDX-заголовках и каталоге [`LICENSES`](LICENSES). Изменения в этой ветке сохраняют исходную историю Git и авторские уведомления.
+
+В геометрии физических схем использована [Circuit Components library Марка Пауэлла](https://github.com/excalidraw/excalidraw-libraries/blob/main/libraries/mppowell/circuit-components.excalidrawlib); подробности находятся в [`assets/physics/README.md`](assets/physics/README.md), текст лицензии — в [`LICENSES/Excalidraw-library-MIT.txt`](LICENSES/Excalidraw-library-MIT.txt). Алгоритмы кривых, перенесённые из экосистемы Excalidraw, отмечены в [`LICENSES/Excalidraw-curve-MIT.txt`](LICENSES/Excalidraw-curve-MIT.txt).
+
+## Авторы изменений
+
+Эта кастомная сборка дорабатывалась совместно с **OpenAI Codex**. Исходный Drawy и сторонние компоненты сохраняют авторство своих разработчиков, указанное в истории Git и файлах лицензий.

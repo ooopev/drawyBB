@@ -9,6 +9,7 @@
 #include "item/image.hpp"
 #include "item/item.hpp"
 #include <QMimeData>
+#include <QImage>
 #include <QUrl>
 #include <memory>
 #include <utility>
@@ -23,18 +24,22 @@ QList<std::shared_ptr<Item>> ImageMimeHandler::tryReadData(const QMimeData &mime
     QPixmap pixmap;
 
     if (mimeData.hasImage()) {
-        pixmap = QPixmap::fromImage(qvariant_cast<QImage>(mimeData.imageData()));
-    } else if (!mimeData.urls().isEmpty()) {
-        const QUrl url{mimeData.urls().constFirst()};
-
-        if (!url.isLocalFile()) {
-            return {};
+        const QVariant data = mimeData.imageData();
+        if (data.canConvert<QPixmap>()) {
+            pixmap = data.value<QPixmap>();
         }
-
-        if (!pixmap.load(url.toLocalFile())) {
-            return {};
+        if (pixmap.isNull() && data.canConvert<QImage>()) {
+            pixmap = QPixmap::fromImage(data.value<QImage>());
         }
-    } else {
+    }
+    if (pixmap.isNull()) {
+        for (const QUrl &url : mimeData.urls()) {
+            if (url.isLocalFile() && pixmap.load(url.toLocalFile())) {
+                break;
+            }
+        }
+    }
+    if (pixmap.isNull()) {
         return {};
     }
 

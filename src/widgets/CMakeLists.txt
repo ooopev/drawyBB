@@ -156,6 +156,10 @@ target_sources(
         tools/erasertool.hpp
         tools/freeformtool.cpp
         tools/freeformtool.hpp
+        tools/highlightertool.cpp
+        tools/highlightertool.hpp
+        tools/lasertool.cpp
+        tools/lasertool.hpp
         tools/linetool.cpp
         tools/linetool.hpp
         tools/movetool.cpp

@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QWindow>
+#include <QMenu>
 
 #include <KActionCollection>
 #include <KConfigGroup>
@@ -85,6 +86,13 @@ MainWindow::MainWindow(
     layout->setTopLeftWidget(uiContext->topLeftWidgets());
     layout->setBottomLeftWidget(uiContext->bottomLeftWidgets());
     layout->setCentralWidget(renderingContext->canvas());
+
+    for (QWidget *panel : {static_cast<QWidget *>(uiContext->topWidgets()), static_cast<QWidget *>(uiContext->propertyBar())}) {
+        panel->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(panel, &QWidget::customContextMenuRequested, this, [this, panel](const QPoint &pos) {
+            showPanelMenu(panel->mapToGlobal(pos));
+        });
+    }
 
     connect(renderingContext->canvas(), &Canvas::mousePressed, controller, &Controller::mousePressed);
     connect(renderingContext->canvas(), &Canvas::mouseMoved, controller, &Controller::mouseMoved);
@@ -209,9 +217,62 @@ void MainWindow::updateWindowTitle()
 
 void MainWindow::changeEvent(QEvent *event)
 {
+    QWidget::changeEvent(event);
     if (event->type() == QEvent::PaletteChange) {
         Q_EMIT paletteChanged();
     }
+}
+
+void MainWindow::applyPanelPositions()
+{
+    auto *board = static_cast<BoardLayout *>(layout());
+    auto *ui = mApplicationContext->uiContext();
+    board->setTopWidget(nullptr);
+    board->setBottomWidget(nullptr);
+    board->setLeftWidget(nullptr);
+    board->setRightWidget(nullptr);
+    if (m_toolbarAtBottom) {
+        board->setBottomWidget(ui->topWidgets());
+    } else {
+        board->setTopWidget(ui->topWidgets());
+    }
+    if (m_propertiesAtRight) {
+        board->setRightWidget(ui->propertyBar());
+    } else {
+        board->setLeftWidget(ui->propertyBar());
+    }
+    board->invalidate();
+    updateGeometry();
+}
+
+void MainWindow::showPanelMenu(const QPoint &pos)
+{
+    QMenu menu(this);
+    auto *toolbar = menu.addMenu(i18n("Tools panel"));
+    auto *top = toolbar->addAction(i18n("Top"));
+    auto *bottom = toolbar->addAction(i18n("Bottom"));
+    auto *properties = menu.addMenu(i18n("Properties panel"));
+    auto *left = properties->addAction(i18n("Left"));
+    auto *right = properties->addAction(i18n("Right"));
+    top->setCheckable(true);
+    bottom->setCheckable(true);
+    left->setCheckable(true);
+    right->setCheckable(true);
+    top->setChecked(!m_toolbarAtBottom);
+    bottom->setChecked(m_toolbarAtBottom);
+    left->setChecked(!m_propertiesAtRight);
+    right->setChecked(m_propertiesAtRight);
+    QAction *chosen = menu.exec(pos);
+    if (!chosen) {
+        return;
+    }
+    if (chosen == top || chosen == bottom) {
+        m_toolbarAtBottom = chosen == bottom;
+    } else {
+        m_propertiesAtRight = chosen == right;
+    }
+    applyPanelPositions();
+    writeConfig();
 }
 
 void MainWindow::readConfig()
@@ -224,6 +285,10 @@ void MainWindow::readConfig()
     const KConfigGroup group(KSharedConfig::openStateConfig(), QLatin1StringView(myConfigGroupName));
     KWindowConfig::restoreWindowSize(windowHandle(), group);
     resize(windowHandle()->size()); // workaround for QTBUG-40584
+
+    m_toolbarAtBottom = group.readEntry("ToolbarAtBottom", false);
+    m_propertiesAtRight = group.readEntry("PropertiesAtRight", false);
+    applyPanelPositions();
 
     if (group.readEntry("FullScreen", false)) {
         viewFullScreen(true);
@@ -238,6 +303,8 @@ void MainWindow::writeConfig() const
 
     KConfigGroup group(KSharedConfig::openStateConfig(), QLatin1StringView(myConfigGroupName));
     group.writeEntry("FullScreen", isFullScreen());
+    group.writeEntry("ToolbarAtBottom", m_toolbarAtBottom);
+    group.writeEntry("PropertiesAtRight", m_propertiesAtRight);
     KWindowConfig::saveWindowSize(windowHandle(), group);
 }
 

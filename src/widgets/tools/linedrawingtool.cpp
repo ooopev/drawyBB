@@ -15,6 +15,8 @@
 #include "context/coordinatetransformer.hpp"
 #include "context/renderingcontext.hpp"
 #include "context/spatialcontext.hpp"
+#include "context/selectioncontext.hpp"
+#include "components/toolbar.hpp"
 #include "context/uicontext.hpp"
 #include "event/event.hpp"
 #include "item/factory/itemfactory.hpp"
@@ -25,7 +27,7 @@
 LineDrawingTool::LineDrawingTool(ApplicationContext *context)
     : DrawingTool(context)
 {
-    m_cursor = QCursor(Qt::CrossCursor);
+    m_cursor = QCursor(Qt::BlankCursor);
 
     m_properties = {Property::Type::StrokeWidth, Property::Type::StrokeColor, Property::Type::StrokeStyle, Property::Type::Opacity};
 }
@@ -33,6 +35,13 @@ LineDrawingTool::LineDrawingTool(ApplicationContext *context)
 void LineDrawingTool::mousePressed(ApplicationContext *context)
 {
     const UIContext *uiContext{context->uiContext()};
+    if (uiContext->appEvent()->button() == Qt::RightButton && m_isDrawing && m_endSet && curItem->formType() == Item::FormType::Line) {
+        // Commit the current bend while the left button is still held.
+        const auto &points = curItem->points();
+        if (points.size() >= 2 && points[points.size()-2] != points.last())
+            curItem->insertPoint(static_cast<int>(points.size()) - 1, curItem->end());
+        return;
+    }
     if (uiContext->appEvent()->button() == Qt::LeftButton) {
         auto spatialContext{context->spatialContext()};
         CoordinateTransformer &transformer{spatialContext->coordinateTransformer()};
@@ -52,6 +61,7 @@ void LineDrawingTool::mousePressed(ApplicationContext *context)
         }
 
         curItem->initPoints(transformer.viewToWorld(uiContext->appEvent()->pos()));
+        if (curItem->formType() == Item::FormType::Line) curItem->setSmooth(m_smooth);
 
         m_endSet = false;
         m_isDrawing = true;
@@ -107,14 +117,25 @@ void LineDrawingTool::mouseReleased(ApplicationContext *context)
         auto spatialContext{context->spatialContext()};
         auto renderingContext{context->renderingContext()};
         auto commandHistory{spatialContext->commandHistory()};
+        const auto &points = curItem->points();
+        if (points.size() > 3 && points[points.size()-2] == points.last())
+            curItem->removePoint(static_cast<int>(points.size())-2);
 
         QList<std::shared_ptr<Item>> itemVector{curItem};
         commandHistory->push(std::make_shared<InsertItemCommand>(std::move(itemVector)));
+        auto *toolbar = context->uiContext()->toolBar();
+        if (!toolbar->isToolLocked()) {
+            const QList<std::shared_ptr<Item>> selected{curItem};
+            context->selectionContext()->setSelectedItems(selected.begin(), selected.end());
+        }
 
         renderingContext->canvas()->setOverlayBg(Qt::transparent);
 
         renderingContext->markForRender();
         renderingContext->markForUpdate();
+        if (!toolbar->isToolLocked()) {
+            toolbar->changeTool(Tool::Type::Selection);
+        }
     }
 }
 

@@ -38,10 +38,14 @@ Q_SIGNALS:
 private:
     LIBDRAWYWIDGETS_NO_EXPORT void contextMenuRequested(const QPoint &pos);
     LIBDRAWYWIDGETS_NO_EXPORT void loadCustomFonts();
+    LIBDRAWYWIDGETS_NO_EXPORT void showPanelMenu(const QPoint &pos);
+    LIBDRAWYWIDGETS_NO_EXPORT void applyPanelPositions();
     LIBDRAWYWIDGETS_NO_EXPORT void readConfig();
     LIBDRAWYWIDGETS_NO_EXPORT void writeConfig() const;
     LIBDRAWYWIDGETS_NO_EXPORT void updateWindowTitle();
     bool m_forceClose = false;
+    bool m_toolbarAtBottom = false;
+    bool m_propertiesAtRight = false;
     AutoSaveJob *m_autoSaveJob{nullptr};
     ApplicationContext *const mApplicationContext;
 #if WITH_DBUS

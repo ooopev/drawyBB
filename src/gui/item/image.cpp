@@ -17,8 +17,11 @@ ImageItem::ImageItem()
 
 void ImageItem::draw(QPainter &painter, const QPointF &offset)
 {
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setOpacity(property(Property::Type::Opacity).value<qreal>() / Common::maxItemOpacity);
     drawItem(painter, offset);
+    painter.restore();
 }
 
 void ImageItem::commitTransformation()
@@ -33,7 +36,7 @@ void ImageItem::commitTransformation()
 
 bool ImageItem::intersects(const QRectF &rect)
 {
-    return transformObj().inverted().map(rect).intersects(m_boundingBox);
+    return transformObj().inverted().mapRect(rect).intersects(m_boundingBox.normalized());
 }
 
 Item::FormType ImageItem::formType() const
@@ -55,7 +58,23 @@ void ImageItem::deserialize(const QJsonObject &obj)
 
 void ImageItem::drawItem(QPainter &painter, const QPointF &offset) const
 {
-    painter.drawPixmap(m_boundingBox.translated(-offset), m_pixmap, m_pixmap.rect());
+    if (m_pixmap.isNull()) return;
+
+    // Keep a screen-sized copy for large photographs. The source pixmap stays
+    // untouched for saving and for zooming into the image.
+    const QSizeF displayed = painter.deviceTransform().mapRect(m_boundingBox).size();
+    const QSize sourceSize = m_pixmap.size();
+    const qreal factor = qMin(1.0, qMax(displayed.width() / sourceSize.width(), displayed.height() / sourceSize.height()) * 1.25);
+    const QSize targetSize(qMax(1, qRound(sourceSize.width() * factor)), qMax(1, qRound(sourceSize.height() * factor)));
+    const QPixmap *source = &m_pixmap;
+    if (factor < 0.9) {
+        const qreal cachedRatio = m_displayPixmap.isNull() ? 0.0 : qreal(m_displayPixmap.width()) / sourceSize.width();
+        if (cachedRatio < factor || cachedRatio > factor * 1.6) {
+            m_displayPixmap = m_pixmap.scaled(targetSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        }
+        source = &m_displayPixmap;
+    }
+    painter.drawPixmap(m_boundingBox.translated(-offset), *source, source->rect());
 }
 
 const QPixmap &ImageItem::pixmap() const
@@ -66,6 +85,7 @@ const QPixmap &ImageItem::pixmap() const
 void ImageItem::setPixmap(QPixmap pixmap)
 {
     m_pixmap = std::move(pixmap);
+    m_displayPixmap = {};
 }
 
 QSizeF ImageItem::pastedSize() const
@@ -88,5 +108,5 @@ QSizeF ImageItem::pastedSize() const
 
 void ImageItem::setBox(QRectF box)
 {
-    m_boundingBox = box;
+    m_boundingBox = box.normalized();
 }

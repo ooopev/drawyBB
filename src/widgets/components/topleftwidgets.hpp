@@ -15,6 +15,9 @@ class TopLeftWidgets : public QWidget
 public:
     explicit TopLeftWidgets(ActionManager *actionManager, QWidget *parent = nullptr);
 
+Q_SIGNALS:
+    void boardAppearanceChanged();
+
 private:
     QHBoxLayout *const m_layout;
     HelpMenu *const mHelpMenu;

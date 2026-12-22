@@ -7,11 +7,14 @@
 
 #include <QDateTime>
 #include <set>
+#include <limits>
 
 #include "canvas/canvas.hpp"
 #include "command/commandhistory.hpp"
 #include "command/deselectcommand.hpp"
 #include "command/moveitemcommand.hpp"
+#include "command/lineresizeitemcommand.hpp"
+#include "item/line.hpp"
 #include "command/selectcommand.hpp"
 #include "common/constants.hpp"
 #include "components/toolbar.hpp"
@@ -396,6 +399,33 @@ void SelectionTool::mouseDoubleClick(ApplicationContext *context)
 {
     const auto &items{getItemsUnderCursor(context)};
 
+    if (!items.empty() && items.back()->formType() == Item::FormType::Line && !items.back()->locked()) {
+        auto line = std::dynamic_pointer_cast<LineItem>(items.back());
+        const auto &points = line->points();
+        if (points.size() >= 2) {
+            auto *spatial = context->spatialContext();
+            const QPointF world = spatial->coordinateTransformer().viewToWorld(context->uiContext()->appEvent()->pos());
+            const QPointF local = line->transformObj().inverted().map(world);
+            int segment = 0;
+            qreal best = std::numeric_limits<qreal>::max();
+            for (int i = 0; i < points.size()-1; ++i) {
+                const QPointF edge = points[i+1] - points[i];
+                const qreal lengthSquared = QPointF::dotProduct(edge, edge);
+                const qreal t = lengthSquared > 0 ? qBound(qreal(0), QPointF::dotProduct(local-points[i], edge)/lengthSquared, qreal(1)) : 0;
+                const QPointF nearest = points[i] + t*edge;
+                const QPointF delta = local-nearest;
+                const qreal distance = QPointF::dotProduct(delta, delta);
+                if (distance < best) { best = distance; segment = i; }
+            }
+            spatial->commandHistory()->push(std::make_shared<LineResizeItemCommand>(
+                QList<std::shared_ptr<Item>>{line}, local, local, LineResizeItemCommand::HandleType::Insert, segment+1));
+            const QList<std::shared_ptr<Item>> selected{line};
+            context->selectionContext()->setSelectedItems(selected.begin(), selected.end());
+            context->renderingContext()->markForRender();
+            context->renderingContext()->markForUpdate();
+        }
+        return;
+    }
     if (!items.empty() && items.back()->formType() == Item::FormType::Text && !items.back()->locked()) {
         auto toolBar{context->uiContext()->toolBar()};
 

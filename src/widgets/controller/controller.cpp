@@ -30,9 +30,7 @@
 Controller::Controller(ApplicationContext *context, QObject *parent)
     : QObject{parent}
     , m_context{context}
-    , m_zoomTimer{new QTimer{this}}
 {
-    connect(m_zoomTimer, &QTimer::timeout, this, &Controller::renderZoom);
     connect(qApp, &QGuiApplication::applicationStateChanged, this, &Controller::applicationStateChanged);
 }
 
@@ -43,30 +41,34 @@ Controller::~Controller()
 
 void Controller::mousePressed(QMouseEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     // No on really clicks in this corner (0, 0) and this solves a
     // bug on Hyprland where it would register a mouse press in this corner
     if (event->pos() == QPoint{0, 0}) {
         return;
     }
 
-    const qint64 lastTime{m_lastClickTime};
-    m_lastClickTime = QDateTime::currentMSecsSinceEpoch();
-    if (m_lastClickTime - lastTime <= Common::doubleClickInterval && !m_mouseMoved) {
-        m_clickCount++;
+    if (event->button() != Qt::LeftButton) {
+        // A right click can add a bend while a line is being drawn; it must
+        // not turn the next left click into a spurious double click.
+        m_clickCount = 0;
+        m_lastClickTime = 0;
+    }
+    if (event->button() == Qt::LeftButton) {
+        const qint64 lastTime{m_lastClickTime};
+        m_lastClickTime = QDateTime::currentMSecsSinceEpoch();
+        if (m_lastClickTime - lastTime <= Common::doubleClickInterval && !m_mouseMoved) {
+            m_clickCount++;
 
-        if (m_clickCount == 2) {
-            mouseDoubleClick(event);
-        } else if (m_clickCount == 3) {
-            mouseTripleClick(event);
+            if (m_clickCount == 2) {
+                mouseDoubleClick(event);
+            } else if (m_clickCount == 3) {
+                mouseTripleClick(event);
+            }
+            return;
+        } else {
+            m_clickCount = 1;
+            m_mouseMoved = false;
         }
-        return;
-    } else {
-        m_clickCount = 1;
-        m_mouseMoved = false;
     }
 
     auto contextEvent{m_context->uiContext()->appEvent()};
@@ -92,10 +94,6 @@ void Controller::mousePressed(QMouseEvent *event)
 
 void Controller::mouseDoubleClick(QMouseEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
     auto canvas{m_context->renderingContext()->canvas()};
@@ -109,10 +107,6 @@ void Controller::mouseDoubleClick(QMouseEvent *event)
 
 void Controller::mouseTripleClick(QMouseEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
     auto canvas{m_context->renderingContext()->canvas()};
@@ -126,10 +120,6 @@ void Controller::mouseTripleClick(QMouseEvent *event)
 
 void Controller::mouseMoved(QMouseEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     m_mouseMoved = true;
 
     auto contextEvent{m_context->uiContext()->appEvent()};
@@ -150,10 +140,6 @@ void Controller::mouseMoved(QMouseEvent *event)
 
 void Controller::mouseReleased(QMouseEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
     auto canvas{m_context->renderingContext()->canvas()};
@@ -174,10 +160,6 @@ void Controller::mouseReleased(QMouseEvent *event)
 
 void Controller::tablet(QTabletEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto ev{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
 
@@ -210,10 +192,6 @@ void Controller::tablet(QTabletEvent *event)
 
 void Controller::keyPressed(QKeyEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
 
@@ -247,10 +225,6 @@ void Controller::keyPressed(QKeyEvent *event)
 
 void Controller::keyReleased(QKeyEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
 
@@ -269,9 +243,6 @@ void Controller::keyReleased(QKeyEvent *event)
 
 void Controller::inputMethodInvoked(QInputMethodEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
     auto contextEvent{m_context->uiContext()->appEvent()};
     auto toolBar{m_context->uiContext()->toolBar()};
 
@@ -283,19 +254,12 @@ void Controller::inputMethodInvoked(QInputMethodEvent *event)
 
 void Controller::inputMethodQueryInvoked(Qt::InputMethodQuery query, QVariant *value)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
     auto toolBar{m_context->uiContext()->toolBar()};
     *value = toolBar->curTool().inputMethodQueryInvoked(m_context, query);
 }
 
 void Controller::leave([[maybe_unused]] QEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto toolBar{m_context->uiContext()->toolBar()};
 
     toolBar->curTool().leave(m_context);
@@ -303,10 +267,6 @@ void Controller::leave([[maybe_unused]] QEvent *event)
 
 void Controller::dragEnter(QDragEnterEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     m_droppedItems = m_context->mimeManager()->readData(*event->mimeData());
 
     if (m_droppedItems.isEmpty()) {
@@ -321,10 +281,6 @@ void Controller::dragEnter(QDragEnterEvent *event)
 
 void Controller::dragMove(QDragMoveEvent *event)
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto *canvas{m_context->renderingContext()->canvas()};
 
     auto contextEvent{m_context->uiContext()->appEvent()};
@@ -379,10 +335,6 @@ void Controller::dragMove(QDragMoveEvent *event)
 
 void Controller::dragLeave()
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto *canvas{m_context->renderingContext()->canvas()};
 
     const QPointF offsetPos{m_context->spatialContext()->offsetPos()};
@@ -403,10 +355,6 @@ void Controller::dragLeave()
 
 void Controller::drop()
 {
-    if (m_zoomInProgress) {
-        return;
-    }
-
     auto commandHistory{m_context->spatialContext()->commandHistory()};
     commandHistory->push(std::make_shared<InsertItemCommand>(m_droppedItems));
 
@@ -429,91 +377,35 @@ void Controller::applicationStateChanged(const Qt::ApplicationState state)
     }
 }
 
-void Controller::renderZoom()
-{
-    if (m_zoomDelta == 0) {
-        return;
-    }
-
-    auto renderingContext{m_context->renderingContext()};
-    auto spatialContext{m_context->spatialContext()};
-
-    const qreal oldZoomFactor{renderingContext->zoomFactor()};
-    const qreal relFactor{std::pow(Common::zoomMultiplier, m_zoomDelta)};
-    const qreal newZoomFactor{oldZoomFactor * relFactor};
-
-    renderingContext->setZoomFactor(newZoomFactor);
-    spatialContext->setOffsetPos(m_zoomPixmapOffsetPos / oldZoomFactor + spatialContext->offsetPos());
-
-    renderingContext->cacheGrid().markAllDirty();
-    renderingContext->itemCache().clear();
-    renderingContext->markForRender();
-    renderingContext->markForUpdate();
-
-    connect(
-        renderingContext,
-        &RenderingContext::canvasRendered,
-        this,
-        [this]() -> void {
-            m_zoomInProgress = false;
-        },
-        Qt::SingleShotConnection);
-
-    m_zoomDelta = 0;
-    m_zoomPixmap = QPixmap{};
-    m_zoomPixmapOffsetPos = QPointF{0, 0};
-    m_pinchAccumulator = 0.0;
-}
-
-void Controller::zoomAt(const QPoint &pos, const int delta)
+void Controller::zoomAt(const QPoint &pos, const qreal delta)
 {
     if (delta == 0) {
         return;
     }
 
-    auto canvas{m_context->renderingContext()->canvas()};
-    auto contextEvent{m_context->uiContext()->appEvent()};
-
-    contextEvent->setPos(pos, canvas->scale());
-
+    auto *rendering = m_context->renderingContext();
+    auto *spatial = m_context->spatialContext();
+    auto *canvas = rendering->canvas();
     if (canvas->overlayDirty()) {
-        canvas->setOverlayBg(canvas->overlayBg());
+        canvas->setOverlayBg(Qt::transparent);
     }
-
-    if (m_zoomPixmap.isNull()) {
-        m_zoomPixmap = canvas->canvasPixmap();
-    }
-
-    const int curDelta{delta > 0 ? 1 : -1};
-    const qreal oldZoomFactor{std::pow(Common::zoomMultiplier, m_zoomDelta)};
-    const qreal newZoomFactor{std::pow(Common::zoomMultiplier, m_zoomDelta + curDelta)};
-    const qreal prevZoomFactor{m_context->renderingContext()->zoomFactor() * oldZoomFactor};
-
-    if (curDelta < 0 && prevZoomFactor - Common::zoomOutLimit <= 1e-9) {
+    const qreal oldZoom = rendering->zoomFactor();
+    const qreal newZoom = qBound(Common::zoomOutLimit,
+                                oldZoom * std::pow(Common::zoomMultiplier, delta),
+                                Common::zoomInLimit);
+    if (qFuzzyCompare(oldZoom, newZoom)) {
         return;
     }
 
-    if (curDelta > 0 && Common::zoomInLimit - prevZoomFactor <= 1e-9) {
-        return;
-    }
-
-    m_zoomDelta += curDelta;
-    const QPointF &cursor{contextEvent->pos() / oldZoomFactor + m_zoomPixmapOffsetPos}; // converting to pixmap coordinates
-
-    // calculate new offset position based on cursor position
-    m_zoomPixmapOffsetPos.setX(cursor.x() - (cursor.x() - m_zoomPixmapOffsetPos.x()) * oldZoomFactor / newZoomFactor);
-    m_zoomPixmapOffsetPos.setY(cursor.y() - (cursor.y() - m_zoomPixmapOffsetPos.y()) * oldZoomFactor / newZoomFactor);
-
-    canvas->setCanvasBg(canvas->canvasBg());
-    canvas->paintCanvas([&](QPainter &painter) -> void {
-        painter.scale(newZoomFactor, newZoomFactor);
-        painter.drawPixmap(-m_zoomPixmapOffsetPos, m_zoomPixmap);
-    });
-
-    m_context->renderingContext()->markForUpdate();
-
-    m_zoomInProgress = true;
-    m_zoomTimer->start(Common::zoomRenderWaitTime);
+    // Keep the world point below the cursor fixed while scaling. The frame timer
+    // coalesces wheel events, and renderCanvas only queries visible cache cells.
+    const QPointF cursor = QPointF(pos) * canvas->scale();
+    spatial->setOffsetPos(spatial->offsetPos() + cursor / oldZoom - cursor / newZoom);
+    rendering->setZoomFactor(newZoom);
+    rendering->cacheGrid().markAllDirty();
+    rendering->itemCache().clear();
+    rendering->markForRender();
+    rendering->markForUpdate();
 }
 
 void Controller::wheel(QWheelEvent *event)
@@ -527,12 +419,12 @@ void Controller::wheel(QWheelEvent *event)
     contextEvent->setModifiers(event->modifiers());
 
     if (event->modifiers() & Qt::ControlModifier) {
-        const int curDelta{event->angleDelta().y() > 0 ? 1 : -1};
-        zoomAt(event->position().toPoint(), curDelta);
-        return;
-    }
-
-    if (m_zoomInProgress) {
+        const qreal delta = event->angleDelta().y() != 0
+            ? event->angleDelta().y() / 120.0
+            : event->pixelDelta().y() / 120.0;
+        if (delta != 0) {
+            zoomAt(event->position().toPoint(), delta);
+        }
         return;
     }
 
@@ -542,8 +434,8 @@ void Controller::wheel(QWheelEvent *event)
 
     // temporary fix for adding shift modifier as horizontal modifier until shift as the horizontal modifier is not added as kde's defaults
     if (event->modifiers() & Qt::ShiftModifier) {
-        const QPoint &angleDelta{event->angleDelta()};
-        const QPointF scrollDelta{angleDelta.y() != 0 ? QPointF{static_cast<qreal>(angleDelta.y()), 0.0} : QPointF{angleDelta}};
+        const QPoint scroll = event->pixelDelta().isNull() ? event->angleDelta() : event->pixelDelta();
+        const QPointF scrollDelta{scroll.y() != 0 ? QPointF{static_cast<qreal>(scroll.y()), 0.0} : QPointF{scroll}};
 
         m_context->spatialContext()->setOffsetPos(offsetPos - scrollDelta / zoomFactor);
         m_context->renderingContext()->markForRender();
@@ -553,7 +445,8 @@ void Controller::wheel(QWheelEvent *event)
         return;
     }
 
-    m_context->spatialContext()->setOffsetPos(offsetPos - event->angleDelta() / zoomFactor);
+    const QPoint scroll = event->pixelDelta().isNull() ? event->angleDelta() : event->pixelDelta();
+    m_context->spatialContext()->setOffsetPos(offsetPos - QPointF(scroll) / zoomFactor);
 
     m_context->renderingContext()->markForRender();
     m_context->renderingContext()->markForUpdate();

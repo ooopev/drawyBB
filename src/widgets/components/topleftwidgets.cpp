@@ -12,7 +12,11 @@
 #include <KColorSchemeManager>
 #include <KColorSchemeMenu>
 #include <KLocalizedString>
+#include <KConfigGroup>
+#include <KSharedConfig>
+#include <QActionGroup>
 #include <QMenu>
+#include <QPainter>
 #include <QStyle>
 #include <QToolButton>
 
@@ -42,8 +46,59 @@ TopLeftWidgets::TopLeftWidgets(ActionManager *actionManager, QWidget *parent)
     auto menu{new QMenu{this}};
     menuButton->setMenu(menu);
 
+    auto boardButton = new QToolButton{menuFrame};
+    boardButton->setText(i18n("Board"));
+    boardButton->setIcon(QIcon::fromTheme(u"view-grid"_s));
+    boardButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    boardButton->setAutoRaise(true);
+    boardButton->setIconSize(iconSize);
+    boardButton->setToolTip(i18n("Board color and grid"));
+    boardButton->setPopupMode(QToolButton::InstantPopup);
+    auto boardMenu = new QMenu(i18n("Board"), boardButton);
+    boardButton->setMenu(boardMenu);
+    KConfigGroup boardConfig(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+    auto gridAction = boardMenu->addAction(i18n("Show grid"));
+    gridAction->setCheckable(true);
+    gridAction->setChecked(boardConfig.readEntry("GridEnabled", true));
+    connect(gridAction, &QAction::toggled, this, [this](bool enabled) {
+        KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+        config.writeEntry("GridEnabled", enabled);
+        config.sync();
+        Q_EMIT boardAppearanceChanged();
+    });
+    boardMenu->addSeparator();
+    auto palette = new QActionGroup(boardMenu);
+    const QString selectedPreset = boardConfig.readEntry("Preset", QStringLiteral("system"));
+    const auto addPreset = [this, boardMenu, palette, &selectedPreset](const QString &key, const QString &name, const QColor &color) {
+        QPixmap swatch(18, 18);
+        swatch.fill(Qt::transparent);
+        QPainter p(&swatch);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor(160, 170, 185), 1));
+        p.setBrush(color);
+        p.drawRoundedRect(QRectF(1, 1, 16, 16), 5, 5);
+        p.end();
+        auto action = boardMenu->addAction(QIcon(swatch), name);
+        action->setCheckable(true);
+        action->setChecked(key == selectedPreset);
+        palette->addAction(action);
+        connect(action, &QAction::triggered, this, [this, key] {
+            KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+            config.writeEntry("Preset", key);
+            config.sync();
+            Q_EMIT boardAppearanceChanged();
+        });
+    };
+    addPreset(QStringLiteral("system"), i18n("System color"), QColor(90, 100, 115));
+    addPreset(QStringLiteral("midnight"), i18n("Midnight blue"), QColor("#111b2b"));
+    addPreset(QStringLiteral("ocean"), i18n("Deep ocean"), QColor("#12313a"));
+    addPreset(QStringLiteral("plum"), i18n("Velvet plum"), QColor("#302439"));
+    addPreset(QStringLiteral("graphite"), i18n("Graphite"), QColor("#252a31"));
+    addPreset(QStringLiteral("paper"), i18n("Warm paper"), QColor("#f5f0e5"));
+
     // Add more actions as required
-    connect(menu, &QMenu::aboutToShow, this, [menu, actionManager, this]() -> void {
+    connect(menu, &QMenu::aboutToShow, this, [menu, boardMenu, actionManager, this]() -> void {
+        menu->clear();
         menu->addAction(actionManager->action(KStandardActions::New));
         menu->addAction(actionManager->action(KStandardAction::OpenRecent));
         menu->addAction(actionManager->action(KStandardActions::Open));
@@ -53,6 +108,7 @@ TopLeftWidgets::TopLeftWidgets(ActionManager *actionManager, QWidget *parent)
         menu->addSeparator();
         menu->addAction(actionManager->action(ActionManager::Action::Clear));
         menu->addSeparator();
+        menu->addMenu(boardMenu);
         menu->addAction(mColorSchemeMenu);
         menu->addAction(actionManager->action(KStandardActions::KeyBindings));
         menu->addAction(actionManager->action(KStandardActions::Preferences));
@@ -83,6 +139,7 @@ TopLeftWidgets::TopLeftWidgets(ActionManager *actionManager, QWidget *parent)
     loadButton->setDefaultAction(actionManager->action(KStandardActions::Open));
 
     menuFrameLayout->addWidget(menuButton);
+    menuFrameLayout->addWidget(boardButton);
     menuFrameLayout->addWidget(vLine);
     menuFrameLayout->addWidget(saveButton);
     menuFrameLayout->addWidget(loadButton);

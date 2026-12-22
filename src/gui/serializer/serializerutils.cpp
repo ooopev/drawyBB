@@ -6,7 +6,7 @@
 #include "serializerutils.hpp"
 #include "common/utils/compression.hpp"
 #include "drawy_gui_debug.h"
-#include <QFile>
+#include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointF>
@@ -40,17 +40,17 @@ QByteArray SerializerUtils::compressData(const QJsonObject &obj)
 
 void SerializerUtils::saveInFile(const QJsonObject &obj, const QString &fileName)
 {
-    QFile file{fileName};
+    const QByteArray compressedData = SerializerUtils::compressData(obj);
+    QSaveFile file{fileName};
     if (!file.open(QIODevice::WriteOnly)) {
-        qCWarning(DRAWY_GUI_LOG) << "Error: There was an error opening the save file.";
+        qCWarning(DRAWY_GUI_LOG) << "Could not open save file:" << fileName << file.errorString();
         return;
     }
-    const QByteArray compressedData = SerializerUtils::compressData(obj);
     const qint64 written = file.write(compressedData);
-    file.close();
-
-    if (written != compressedData.size()) {
-        qCWarning(DRAWY_GUI_LOG) << "Warning: not all bytes were written";
+    if (written != compressedData.size() || !file.commit()) {
+        qCWarning(DRAWY_GUI_LOG) << "Could not finish saving:" << fileName << file.errorString();
+        file.cancelWriting();
+        return;
     }
 
     qCDebug(DRAWY_GUI_LOG) << "Saved to file: " << fileName;

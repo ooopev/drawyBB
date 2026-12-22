@@ -51,9 +51,12 @@ RenderingContext::RenderingContext(ApplicationContext *context)
 
             Q_EMIT canvasUpdated();
         }
+        if (!m_needsReRender && !m_needsUpdate) {
+            m_frameTimer.stop();
+        }
     });
 
-    m_frameTimer.start(1000 / fps());
+    m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 RenderingContext::~RenderingContext()
@@ -177,17 +180,20 @@ void RenderingContext::canvasResized()
 void RenderingContext::markForRender()
 {
     m_needsReRender = true;
+    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 void RenderingContext::markForUpdate()
 {
     m_needsUpdate = true;
+    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 void RenderingContext::markForUpdate(const QRect &region)
 {
     m_needsUpdate = true;
     m_updateRegion = region;
+    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 void RenderingContext::reset()

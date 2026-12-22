@@ -12,6 +12,7 @@
 #include "tools/tool.hpp"
 class QButtonGroup;
 class QHBoxLayout;
+class QToolButton;
 
 class ToolBar : public Frame
 {
@@ -30,6 +31,9 @@ public:
 
     void addCustomTool(const std::shared_ptr<CustomTool> &tool);
     void addImageTool(const std::shared_ptr<Tool> &tool);
+    void addToolLockButton();
+    [[nodiscard]] bool isToolLocked() const;
+    void setToolLocked(bool locked);
 
 Q_SIGNALS:
     void toolChanged(Tool &);
@@ -39,5 +43,7 @@ private:
     void onToolChanged(int id);
     QButtonGroup *const m_group;
     QHBoxLayout *const m_layout;
+    QToolButton *m_lockButton{nullptr};
+    bool m_toolLocked{false};
     std::unordered_map<Tool::Type, std::shared_ptr<Tool>> m_tools{};
 };

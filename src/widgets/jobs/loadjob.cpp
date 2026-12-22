@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <exception>
 LoadJob::LoadJob(ApplicationContext *context, QObject *parent)
     : QObject{parent}
     , mApplicationContext(context)
@@ -44,7 +45,15 @@ void LoadJob::start()
     const QByteArray compressedByteArray = file.readAll();
     file.close();
 
-    const QByteArray byteArray = Common::Utils::Compression::decompressData(compressedByteArray);
+    QByteArray byteArray;
+    try {
+        byteArray = Common::Utils::Compression::decompressData(compressedByteArray);
+    } catch (const std::exception &error) {
+        qCWarning(DRAWY_LOG) << "Could not decompress file:" << mFileName << error.what();
+        Q_EMIT loadFailed();
+        deleteLater();
+        return;
+    }
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(byteArray, &parseError);
     if (doc.isNull() || !doc.isObject()) {

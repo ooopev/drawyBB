@@ -5,6 +5,7 @@
 #include <KCrash>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 
 #include <KIconTheme>
 #include <KLocalizedString>
@@ -34,6 +35,12 @@ int main(int argc, char *argv[])
 {
     KIconTheme::initTheme();
     QApplication a{argc, argv};
+    // Local prefix installs keep Drawy form plugins beside the executable's
+    // prefix, outside Qt's system plugin directories.
+    const QDir localPlugins(QDir(a.applicationDirPath()).filePath(u"../lib/plugins"_s));
+    if (localPlugins.exists()) {
+        a.addLibraryPath(localPlugins.canonicalPath());
+    }
     a.setDesktopFileName(u"org.kde.drawy"_s);
     a.setWindowIcon(QIcon(u":/drawy/drawy.svg"_s));
 

@@ -28,6 +28,8 @@ public:
         GroupItems,
         UngroupItems,
         DeleteSelection,
+        DuplicateSelection,
+        ToggleToolLock,
         ExportAsImage,
         ExportSelectedElementsAsImage,
         SwitchToSelectionTool,
@@ -41,6 +43,9 @@ public:
         SwitchToMoveTool,
         SwitchToImageTool,
         SwitchToDiamondTool,
+        SwitchToCustomTool,
+        SwitchToHighlighterTool,
+        SwitchToLaserTool,
         Clear,
         SendToBack,
         SendBackward,
@@ -94,6 +99,8 @@ private:
     void switchToMoveTool();
     void selectAll();
     void deleteSelection();
+    void duplicateSelection();
+    void toggleToolLock();
     void groupItems();
     void ungroupItems();
     void newFile();

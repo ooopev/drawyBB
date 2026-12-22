@@ -34,4 +34,5 @@ private Q_SLOTS:
 
     void shouldConvertListStyleToString();
     void shouldConvertStringToListStyle();
+    void shouldDuplicateNestedItems();
 };

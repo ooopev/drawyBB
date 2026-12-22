@@ -11,6 +11,7 @@
 #include "page/pagemodel.hpp"
 #include "page/pageswidget.hpp"
 #include <KLocalizedString>
+#include <QVariantAnimation>
 #include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -60,15 +61,27 @@ BottomLeftWidgets::BottomLeftWidgets(ActionManager *actionManager, PageManager *
     zoomInButton->setIconSize(iconSize);
     zoomInButton->setDefaultAction(actionManager->action(KStandardActions::ZoomIn));
 
-    connect(this, &BottomLeftWidgets::zoomFactorChanged, this, [zoomLabel](qreal newZoomFactor) {
-        const int zoomValue{qRound(newZoomFactor * 100)};
-        zoomLabel->setText(i18nc("@label, percent value", "%1%", zoomValue));
+    auto zoomAnimation = new QVariantAnimation(zoomLabel);
+    zoomAnimation->setDuration(210);
+    zoomAnimation->setEasingCurve(QEasingCurve::OutCubic);
+    zoomLabel->setProperty("displayZoom", 100.0);
+    connect(zoomAnimation, &QVariantAnimation::valueChanged, zoomLabel, [zoomLabel](const QVariant &value) {
+        const qreal percent = value.toReal();
+        zoomLabel->setProperty("displayZoom", percent);
+        zoomLabel->setText(i18nc("@label, percent value", "%1%", qRound(percent)));
+    });
+    connect(this, &BottomLeftWidgets::zoomFactorChanged, this, [zoomAnimation, zoomLabel](qreal newZoomFactor) {
+        zoomAnimation->stop();
+        zoomAnimation->setStartValue(zoomLabel->property("displayZoom").toReal());
+        zoomAnimation->setEndValue(newZoomFactor * 100);
+        zoomAnimation->start();
     });
 
     zoomControlLayout->setSpacing(0);
     zoomControlLayout->addWidget(zoomOutButton);
     zoomControlLayout->addWidget(zoomLabel);
     zoomControlLayout->addWidget(zoomInButton);
+
 
     // Page controls
     auto pageControlFrame{new Frame{this}};

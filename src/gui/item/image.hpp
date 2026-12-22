@@ -40,4 +40,5 @@ protected:
 
 private:
     QPixmap m_pixmap;
+    mutable QPixmap m_displayPixmap;
 };

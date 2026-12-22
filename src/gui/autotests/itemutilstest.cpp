@@ -6,6 +6,8 @@
 #include "itemutilstest.hpp"
 #include "item/item.hpp"
 #include "item/itemutils.hpp"
+#include "item/group.hpp"
+#include "item/line.hpp"
 #include <QTest>
 #include <QTextListFormat>
 QTEST_GUILESS_MAIN(ItemUtilsTest)
@@ -13,6 +15,23 @@ using namespace Qt::Literals::StringLiterals;
 ItemUtilsTest::ItemUtilsTest(QObject *parent)
     : QObject{parent}
 {
+}
+
+void ItemUtilsTest::shouldDuplicateNestedItems()
+{
+    auto originalLine = std::make_shared<LineItem>();
+    originalLine->initPoints(QPointF(0, 0));
+    originalLine->setEnd(QPointF(40, 20));
+    originalLine->setPoint(1, QPointF(20, 30));
+    auto originalGroup = std::make_shared<GroupItem>();
+    originalGroup->setItems({originalLine});
+
+    const auto copy = std::dynamic_pointer_cast<GroupItem>(ItemUtils::duplicateItem(originalGroup));
+    QVERIFY(copy);
+    QCOMPARE(copy->items().size(), 1);
+    QVERIFY(copy->id() != originalGroup->id());
+    QVERIFY(copy->items().first()->id() != originalLine->id());
+    QCOMPARE(std::dynamic_pointer_cast<LineItem>(copy->items().first())->points(), originalLine->points());
 }
 
 void ItemUtilsTest::shouldConvertItemTypeStringToEnum()

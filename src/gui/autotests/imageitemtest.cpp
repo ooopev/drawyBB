@@ -7,7 +7,10 @@
 #include "imageitemtest.hpp"
 #include "drawy_autotest_helper.hpp"
 #include "item/image.hpp"
+#include "item/itemutils.hpp"
 #include <QJsonObject>
+#include <QImage>
+#include <QPainter>
 #include <QTest>
 
 QTEST_MAIN(ImageItemTest)
@@ -50,6 +53,42 @@ void ImageItemTest::shouldSerializeImage()
     const QJsonDocument doc(obj);
     const QByteArray ba = doc.toJson();
     AutoTestHelper::compareFile(u"/image/"_s, ba, u"image"_s);
+}
+
+void ImageItemTest::shouldSelectAndKeepPainterState()
+{
+    ImageItem image;
+    QImage source(64, 64, QImage::Format_ARGB32_Premultiplied);
+    source.fill(Qt::red);
+    image.setPixmap(QPixmap::fromImage(source));
+    image.setBox(QRectF(100, 100, -80, -60));
+
+    QCOMPARE(image.normalizedBoundingBox(), QRectF(20, 40, 80, 60));
+    QVERIFY(image.intersects(QRectF(30, 50, 5, 5)));
+    QVERIFY(!image.intersects(QRectF(110, 110, 5, 5)));
+
+    QImage target(120, 120, QImage::Format_ARGB32_Premultiplied);
+    target.fill(Qt::transparent);
+    QPainter painter(&target);
+    painter.setOpacity(0.5);
+    image.draw(painter, {});
+    QCOMPARE(painter.opacity(), 0.5);
+}
+
+void ImageItemTest::shouldDuplicateWithoutResampling()
+{
+    auto image = std::make_shared<ImageItem>();
+    QImage source(400, 200, QImage::Format_ARGB32_Premultiplied);
+    source.fill(Qt::green);
+    image->setPixmap(QPixmap::fromImage(source));
+    image->setBox(QRectF(10, 20, 200, 100));
+
+    const auto copy = std::dynamic_pointer_cast<ImageItem>(ItemUtils::duplicateItem(image));
+    QVERIFY(copy);
+    QVERIFY(copy->id() != image->id());
+    QCOMPARE(copy->boundingBox(), image->boundingBox());
+    QCOMPARE(copy->pixmap().size(), image->pixmap().size());
+    QCOMPARE(copy->pixmap().cacheKey(), image->pixmap().cacheKey());
 }
 
 #include "moc_imageitemtest.cpp"

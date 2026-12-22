@@ -76,6 +76,7 @@ TransformHandler::State LineResizeTransformHandler::mousePressed(ApplicationCont
 
         if (it != handles.end()) {
             m_curHandleType = it->handleType;
+            m_curPointIndex = it->pointIndex;
         }
 
         m_initialPos = [&item, this] {
@@ -84,6 +85,8 @@ TransformHandler::State LineResizeTransformHandler::mousePressed(ApplicationCont
                 return item->start();
             case ResizeHandleType::End:
                 return item->end();
+            case ResizeHandleType::Point:
+                return item->points().at(m_curPointIndex);
             default:
                 return QPointF{};
             }
@@ -133,6 +136,9 @@ TransformHandler::State LineResizeTransformHandler::mouseMoved(ApplicationContex
         case ResizeHandleType::End:
             item->setEnd(relativeCurPos);
             break;
+        case ResizeHandleType::Point:
+            item->setPoint(m_curPointIndex, relativeCurPos);
+            break;
         default:
             break;
         }
@@ -172,6 +178,8 @@ TransformHandler::State LineResizeTransformHandler::mouseReleased(ApplicationCon
             return LineResizeItemCommand::HandleType::Start;
         case ResizeHandleType::End:
             return LineResizeItemCommand::HandleType::End;
+        case ResizeHandleType::Point:
+            return LineResizeItemCommand::HandleType::Point;
         default: {
             throw std::logic_error(
                 "Incorrect line resize handle selected! Please "
@@ -184,7 +192,7 @@ TransformHandler::State LineResizeTransformHandler::mouseReleased(ApplicationCon
 
     auto commandHistory{context->spatialContext()->commandHistory()};
     qCDebug(DRAWY_RESIZE_LOG) << " m_initialPos " << m_initialPos << " m_lastPos " << m_lastPos;
-    commandHistory->push(std::make_shared<LineResizeItemCommand>(QList<std::shared_ptr<Item>>{item}, m_initialPos, m_lastPos, handleType));
+    commandHistory->push(std::make_shared<LineResizeItemCommand>(QList<std::shared_ptr<Item>>{item}, m_initialPos, m_lastPos, handleType, m_curPointIndex));
 
     return TransformHandler::State::Unlocked;
 }
@@ -192,8 +200,15 @@ TransformHandler::State LineResizeTransformHandler::mouseReleased(ApplicationCon
 QList<LineResizeTransformHandler::ResizeHandle> LineResizeTransformHandler::getHandles(const std::shared_ptr<LineItem> &item) const
 {
     const auto transform{item->transformObj()};
-    return {{createHandle(transform.map(item->start()), Common::selectionHandleSize), ResizeHandleType::Start},
-            {createHandle(transform.map(item->end()), Common::selectionHandleSize), ResizeHandleType::End}};
+    QList<ResizeHandle> handles;
+    handles.append({createHandle(transform.map(item->start()), Common::selectionHandleSize), ResizeHandleType::Start, 0});
+    if (item->formType() == Item::FormType::Line) {
+        const auto &points = item->points();
+        for (int i = 1; i < points.size()-1; ++i)
+            handles.append({createHandle(transform.map(points[i]), Common::selectionHandleSize), ResizeHandleType::Point, i});
+    }
+    handles.append({createHandle(transform.map(item->end()), Common::selectionHandleSize), ResizeHandleType::End, static_cast<int>(item->points().size())-1});
+    return handles;
 }
 
 #include "moc_lineresizetransformhandler.cpp"

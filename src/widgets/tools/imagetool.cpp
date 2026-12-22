@@ -11,6 +11,7 @@
 #include "context/coordinatetransformer.hpp"
 #include "context/renderingcontext.hpp"
 #include "context/spatialcontext.hpp"
+#include "context/selectioncontext.hpp"
 #include "context/uicontext.hpp"
 #include "event/event.hpp"
 #include "item/factory/imagefactory.hpp"
@@ -64,7 +65,9 @@ void ImageTool::mouseReleased(ApplicationContext *context)
         auto commandHistory{spatialContext->commandHistory()};
         CoordinateTransformer &transformer{spatialContext->coordinateTransformer()};
         QPixmap pixmap;
-        pixmap.load(fileName);
+        if (!pixmap.load(fileName) || pixmap.isNull()) {
+            return;
+        }
 
         const std::shared_ptr<ImageItem> curItem = std::dynamic_pointer_cast<ImageItem>(m_itemFactory->create());
 
@@ -74,9 +77,16 @@ void ImageTool::mouseReleased(ApplicationContext *context)
 
         QList<std::shared_ptr<Item>> lst{curItem};
         commandHistory->push(std::make_shared<InsertItemCommand>(std::move(lst)));
+        auto *toolbar = context->uiContext()->toolBar();
+        if (!toolbar->isToolLocked()) {
+            const QList<std::shared_ptr<Item>> selected{curItem};
+            context->selectionContext()->setSelectedItems(selected.begin(), selected.end());
+        }
 
         renderingContext->markForRender();
         renderingContext->markForUpdate();
-        context->uiContext()->toolBar()->changeTool(Tool::Type::Selection);
+        if (!toolbar->isToolLocked()) {
+            toolbar->changeTool(Tool::Type::Selection);
+        }
     }
 }

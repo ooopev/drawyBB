@@ -47,5 +47,7 @@ enum class ZorderMove : uint8_t {
 [[nodiscard]] LIBDRAWYGUI_EXPORT int convertStringToListStyle(const QString &str);
 
 [[nodiscard]] std::shared_ptr<Item> createItemFromType(Item::FormType type);
+[[nodiscard]] LIBDRAWYGUI_EXPORT std::shared_ptr<Item> duplicateItem(const std::shared_ptr<Item> &item);
+LIBDRAWYGUI_EXPORT void regenerateItemIds(const std::shared_ptr<Item> &item);
 
 } // namespace ItemUtils

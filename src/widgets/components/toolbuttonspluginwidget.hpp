@@ -19,6 +19,7 @@ public:
     ~ToolButtonsPluginWidget() override;
 
     [[nodiscard]] ToolButtonSelectPlugin *toolButtonSelectPlugin() const;
+    [[nodiscard]] ToolButtonSelectPlugin *physicsButton() const;
 
     [[nodiscard]] ToolButtonPlugin *toolButtonPlugin() const;
 
@@ -30,6 +31,7 @@ Q_SIGNALS:
 private:
     LIBDRAWYWIDGETS_NO_EXPORT void slotToolActivated(const PluginForm::PluginFormInfo &item);
     ToolButtonSelectPlugin *const mToolButtonSelectPlugin;
+    ToolButtonSelectPlugin *const mPhysicsButton;
     ToolButtonPlugin *const mToolButtonPlugin;
     std::shared_ptr<CustomTool> mTool;
 };

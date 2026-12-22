@@ -6,13 +6,17 @@
 #pragma once
 
 #include "pluginform/pluginform.hpp"
+#include <QIcon>
+#include <QPalette>
 #include <QToolButton>
+
+QIcon physicsShapeIcon(const PluginForm::PluginFormInfo &item, int iconSize, const QPalette &palette);
 
 class ToolButtonSelectPlugin : public QToolButton
 {
     Q_OBJECT
 public:
-    explicit ToolButtonSelectPlugin(QWidget *parent = nullptr);
+    explicit ToolButtonSelectPlugin(const QString &pluginName, QWidget *parent = nullptr);
     ~ToolButtonSelectPlugin() override;
 
 Q_SIGNALS:
@@ -20,4 +24,5 @@ Q_SIGNALS:
 
 private:
     void fillMenu();
+    QString m_pluginName;
 };

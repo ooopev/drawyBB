@@ -17,12 +17,14 @@ class LineResizeItemCommand : public ItemCommand
 public:
     enum class HandleType : int8_t {
         Start,
-        End
+        End,
+        Point,
+        Insert
     };
 
     Q_ENUM(HandleType)
 
-    LineResizeItemCommand(QList<std::shared_ptr<Item>> items, const QPointF initialPos, const QPointF finalPos, const HandleType handleType);
+    LineResizeItemCommand(QList<std::shared_ptr<Item>> items, const QPointF initialPos, const QPointF finalPos, const HandleType handleType, int pointIndex = -1);
 
     void redo(ApplicationContext *context) override;
     void undo(ApplicationContext *context) override;
@@ -33,4 +35,5 @@ private:
     QPointF m_finalPos{};
 
     HandleType m_handleType{};
+    int m_pointIndex{-1};
 };

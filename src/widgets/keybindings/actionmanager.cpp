@@ -106,22 +106,37 @@ ActionManager::ActionManager(KActionCollection *actionCollection, ApplicationCon
         ->setIcon(QIcon::fromTheme(u"object-ungroup"_s));
     createAction(Action::DeleteSelection, i18nc("@action", "Delete"), {QKeySequence::Delete}, this, &ActionManager::deleteSelection)
         ->setIcon(QIcon::fromTheme(u"edit-delete"_s));
+    createAction(Action::DuplicateSelection,
+                 i18nc("@action", "Duplicate Selection"),
+                 {QKeySequence(QKeyCombination(Qt::CTRL, Qt::Key_D))},
+                 this,
+                 &ActionManager::duplicateSelection)
+        ->setIcon(QIcon::fromTheme(u"edit-copy"_s));
+    createAction(Action::ToggleToolLock,
+                 i18nc("@action", "Keep Drawing Tool Active"),
+                 {QKeySequence(QKeyCombination(Qt::Key_Q))},
+                 this,
+                 &ActionManager::toggleToolLock);
     createAction(Action::Clear, i18nc("@action", "Clear Canvas"), {}, this, &ActionManager::clear)->setIcon(QIcon::fromTheme(u"edit-delete"_s));
 
     createToolAction(Action::SwitchToFreeformTool,
                      i18nc("@action", "Freeform Tool"),
-                     {QKeySequence(QKeyCombination(Qt::Key_P)), QKeySequence(QKeyCombination(Qt::Key_B))},
+                     {QKeySequence(QKeyCombination(Qt::Key_P)), QKeySequence(QKeyCombination(Qt::Key_2)), QKeySequence(QKeyCombination(Qt::Key_B))},
                      Tool::Type::Freeform);
-    createToolAction(Action::SwitchToEraserTool, i18nc("@action", "Eraser Tool"), {QKeySequence(QKeyCombination(Qt::Key_E))}, Tool::Type::Eraser);
-    createToolAction(Action::SwitchToSelectionTool, i18nc("@action", "Selection Tool"), {QKeySequence(QKeyCombination(Qt::Key_S))}, Tool::Type::Selection);
-    createToolAction(Action::SwitchToRectangleTool, i18nc("@action", "Rectangle Tool"), {QKeySequence(QKeyCombination(Qt::Key_R))}, Tool::Type::Rectangle);
-    createToolAction(Action::SwitchToEllipseTool, i18nc("@action", "Ellipse Tool"), {QKeySequence(QKeyCombination(Qt::Key_O))}, Tool::Type::Ellipse);
-    createToolAction(Action::SwitchToLineTool, i18nc("@action", "Line Tool"), {QKeySequence(QKeyCombination(Qt::Key_L))}, Tool::Type::Line);
-    createToolAction(Action::SwitchToTextTool, i18nc("@action", "Text Tool"), {QKeySequence(QKeyCombination(Qt::Key_T))}, Tool::Type::Text);
-    createToolAction(Action::SwitchToArrowTool, i18nc("@action", "Arrow Tool"), {QKeySequence(QKeyCombination(Qt::Key_A))}, Tool::Type::Arrow);
-    createToolAction(Action::SwitchToMoveTool, i18nc("@action", "Move Tool"), {QKeySequence(QKeyCombination(Qt::Key_M))}, Tool::Type::Move);
-    createToolAction(Action::SwitchToImageTool, i18nc("@action", "Image Tool"), {QKeySequence(QKeyCombination(Qt::Key_I))}, Tool::Type::Image);
-    createToolAction(Action::SwitchToDiamondTool, i18nc("@action", "Diamond Tool"), {QKeySequence(QKeyCombination(Qt::Key_D))}, Tool::Type::Diamond);
+    createToolAction(Action::SwitchToEraserTool, i18nc("@action", "Eraser Tool"), {QKeySequence(QKeyCombination(Qt::Key_E)), QKeySequence(QKeyCombination(Qt::Key_8))}, Tool::Type::Eraser);
+    createToolAction(Action::SwitchToSelectionTool, i18nc("@action", "Selection Tool"), {QKeySequence(QKeyCombination(Qt::Key_S)), QKeySequence(QKeyCombination(Qt::Key_1))}, Tool::Type::Selection);
+    createToolAction(Action::SwitchToRectangleTool, i18nc("@action", "Rectangle Tool"), {QKeySequence(QKeyCombination(Qt::Key_R)), QKeySequence(QKeyCombination(Qt::Key_3))}, Tool::Type::Rectangle);
+    createToolAction(Action::SwitchToEllipseTool, i18nc("@action", "Ellipse Tool"), {QKeySequence(QKeyCombination(Qt::Key_O)), QKeySequence(QKeyCombination(Qt::Key_5))}, Tool::Type::Ellipse);
+    createToolAction(Action::SwitchToLineTool, i18nc("@action", "Line Tool"), {QKeySequence(QKeyCombination(Qt::Key_L)), QKeySequence(QKeyCombination(Qt::Key_7))}, Tool::Type::Line);
+    createToolAction(Action::SwitchToTextTool, i18nc("@action", "Text Tool"), {QKeySequence(QKeyCombination(Qt::Key_T)), QKeySequence(QKeyCombination(Qt::Key_9))}, Tool::Type::Text);
+    createToolAction(Action::SwitchToArrowTool, i18nc("@action", "Arrow Tool"), {QKeySequence(QKeyCombination(Qt::Key_A)), QKeySequence(QKeyCombination(Qt::Key_6))}, Tool::Type::Arrow);
+    createToolAction(Action::SwitchToMoveTool, i18nc("@action", "Move Tool"), {QKeySequence(QKeyCombination(Qt::Key_M)), QKeySequence(QKeyCombination(Qt::Key_0))}, Tool::Type::Move);
+    createToolAction(Action::SwitchToImageTool, i18nc("@action", "Image Tool"), {QKeySequence(QKeyCombination(Qt::Key_I)), QKeySequence(QKeyCombination(Qt::Key_Minus))}, Tool::Type::Image);
+    createToolAction(Action::SwitchToDiamondTool, i18nc("@action", "Diamond Tool"), {QKeySequence(QKeyCombination(Qt::Key_D)), QKeySequence(QKeyCombination(Qt::Key_4))}, Tool::Type::Diamond);
+
+    createToolAction(Action::SwitchToHighlighterTool, i18nc("@action", "Highlighter Tool"), {QKeySequence(QKeyCombination(Qt::Key_H))}, Tool::Type::Highlighter);
+    createToolAction(Action::SwitchToLaserTool, i18nc("@action", "Laser Pointer"), {QKeySequence(QKeyCombination(Qt::Key_K))}, Tool::Type::Laser);
+    createToolAction(Action::SwitchToCustomTool, i18nc("@action", "Custom Tool"), {QKeySequence(QKeyCombination(Qt::Key_Equal))}, Tool::Type::Custom);
 
     createAction(Action::SendToBack, i18nc("@action", "Send To Back"), {}, this, [this]() {
         zorderMove(ItemUtils::ZorderMove::SendToBack);
@@ -234,6 +249,10 @@ QString ActionManager::actionName(Action type) const
         return u"ungroup_items"_s;
     case Action::DeleteSelection:
         return u"delete_selection"_s;
+    case Action::DuplicateSelection:
+        return u"duplicate_selection"_s;
+    case Action::ToggleToolLock:
+        return u"toggle_tool_lock"_s;
     case Action::ExportAsImage:
         return u"export_as_image"_s;
     case Action::ExportSelectedElementsAsImage:
@@ -280,6 +299,12 @@ QString ActionManager::actionName(Action type) const
         return u"align_right"_s;
     case Action::Debug:
         return u"debug"_s;
+    case Action::SwitchToHighlighterTool:
+        return u"switch_to_highlighter_tool"_s;
+    case Action::SwitchToLaserTool:
+        return u"switch_to_laser_tool"_s;
+    case Action::SwitchToCustomTool:
+        return u"switch_to_custom_tool"_s;
     case Action::SwitchToDiamondTool:
         return u"switch_to_diamond_tool"_s;
     case Action::SwitchToImageTool:
@@ -409,6 +434,10 @@ void ActionManager::paste()
         return;
     }
 
+    for (const auto &item : items) {
+        ItemUtils::regenerateItemIds(item);
+    }
+
     QRectF boundingBox;
 
     for (const auto &item : items) {
@@ -514,6 +543,40 @@ void ActionManager::ungroupItems()
     m_context->spatialContext()->commandHistory()->push(std::make_shared<UngroupCommand>(std::move(items)));
     m_context->renderingContext()->markForRender();
     m_context->renderingContext()->markForUpdate();
+}
+
+void ActionManager::duplicateSelection()
+{
+    const auto &selected = m_context->selectionContext()->selectedItems();
+    if (selected.empty()) {
+        return;
+    }
+
+    QList<std::shared_ptr<Item>> originals{selected.begin(), selected.end()};
+    m_context->spatialContext()->quadtree().reorder(originals);
+    QList<std::shared_ptr<Item>> duplicates;
+    for (const auto &original : originals) {
+        auto copy = ItemUtils::duplicateItem(original);
+        if (!copy) {
+            continue;
+        }
+        copy->setTransform(copy->transformObj() * QTransform::fromTranslate(20, 20));
+        duplicates.append(std::move(copy));
+    }
+    if (duplicates.isEmpty()) {
+        return;
+    }
+
+    m_context->spatialContext()->commandHistory()->push(std::make_shared<InsertItemCommand>(duplicates));
+    m_context->selectionContext()->setSelectedItems(duplicates.begin(), duplicates.end());
+    m_context->renderingContext()->markForRender();
+    m_context->renderingContext()->markForUpdate();
+}
+
+void ActionManager::toggleToolLock()
+{
+    auto *toolbar = m_context->uiContext()->toolBar();
+    toolbar->setToolLocked(!toolbar->isToolLocked());
 }
 
 void ActionManager::deleteSelection()

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QFrame>
+#include <QVariantAnimation>
 
 class Frame : public QFrame
 {
@@ -15,4 +16,10 @@ public:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void changeEvent(QEvent *event) override;
+    void enterEvent(QEnterEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+private:
+    QVariantAnimation m_hoverAnimation;
+    qreal m_hoverAmount{0};
 };

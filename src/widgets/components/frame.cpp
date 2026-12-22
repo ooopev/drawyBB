@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "frame.hpp"
+#include "common/boardappearance.hpp"
 #include <QEvent>
 #include <QPainter>
 #include <QStyle>
+#include <QEnterEvent>
 
 using namespace Qt::Literals::StringLiterals;
 Frame::Frame(QWidget *parent)
@@ -17,6 +19,30 @@ Frame::Frame(QWidget *parent)
 
     setAttribute(Qt::WA_Hover, true);
     setFocusPolicy(Qt::StrongFocus);
+    m_hoverAnimation.setDuration(190);
+    m_hoverAnimation.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&m_hoverAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        m_hoverAmount = value.toReal();
+        update();
+    });
+}
+
+void Frame::enterEvent(QEnterEvent *event)
+{
+    m_hoverAnimation.stop();
+    m_hoverAnimation.setStartValue(m_hoverAmount);
+    m_hoverAnimation.setEndValue(1.0);
+    m_hoverAnimation.start();
+    QFrame::enterEvent(event);
+}
+
+void Frame::leaveEvent(QEvent *event)
+{
+    m_hoverAnimation.stop();
+    m_hoverAnimation.setStartValue(m_hoverAmount);
+    m_hoverAnimation.setEndValue(0.0);
+    m_hoverAnimation.start();
+    QFrame::leaveEvent(event);
 }
 
 void Frame::paintEvent([[maybe_unused]] QPaintEvent *event)
@@ -45,8 +71,20 @@ void Frame::paintEvent([[maybe_unused]] QPaintEvent *event)
     p.setBrush(background);
     p.drawRoundedRect(r, radius, radius);
 
+    if (m_hoverAmount > 0) {
+        QColor glow = BoardAppearance::accent();
+        glow.setAlphaF(0.045 * m_hoverAmount);
+        p.setBrush(glow);
+        p.drawRoundedRect(r, radius, radius);
+    }
+
     // Border
-    QPen pen(borderColor);
+    QColor animatedBorder = borderColor;
+    const QColor accent = BoardAppearance::accent();
+    animatedBorder.setRedF(borderColor.redF() * (1 - m_hoverAmount * 0.6) + accent.redF() * m_hoverAmount * 0.6);
+    animatedBorder.setGreenF(borderColor.greenF() * (1 - m_hoverAmount * 0.6) + accent.greenF() * m_hoverAmount * 0.6);
+    animatedBorder.setBlueF(borderColor.blueF() * (1 - m_hoverAmount * 0.6) + accent.blueF() * m_hoverAmount * 0.6);
+    QPen pen(animatedBorder);
     pen.setWidthF(penWidth);
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);

@@ -46,6 +46,8 @@ public:
         Diamond,
         Image,
         Custom,
+        Highlighter,
+        Laser,
     };
 
     virtual Type type() const = 0;

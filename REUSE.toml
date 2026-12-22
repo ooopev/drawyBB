@@ -16,6 +16,21 @@ SPDX-FileCopyrightText = "Prayag Jain <prayagjain2@gmail.com>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 [[annotations]]
+path = ["src/plugins/physics/physics_plugin.json"]
+SPDX-FileCopyrightText = "2026 Drawy Custom contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["assets/physics/circuit-components.excalidrawlib"]
+SPDX-FileCopyrightText = "Marc Powell"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["assets/physics/README.md"]
+SPDX-FileCopyrightText = "2026 Drawy Custom contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
 path = ["po/**", "poqm/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "none"

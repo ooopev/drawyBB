@@ -26,7 +26,7 @@ FreeformTool::FreeformTool(ApplicationContext *context)
 {
     m_itemFactory = std::make_unique<FreeformFactory>();
 
-    m_cursor = QCursor{Qt::CrossCursor};
+    m_cursor = QCursor{Qt::BlankCursor};
     m_properties = {Property::Type::StrokeWidth, Property::Type::StrokeColor, Property::Type::StrokeStyle, Property::Type::Opacity};
 }
 

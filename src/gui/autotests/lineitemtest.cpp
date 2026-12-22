@@ -120,6 +120,29 @@ void LineItemTest::shouldTestIntersects()
     QVERIFY(!i.intersects(QRectF(0, 0, 5, 5)));
 }
 
+void LineItemTest::shouldPreserveBends()
+{
+    LineItem line;
+    line.initPoints(QPointF(0, 0));
+    line.setEnd(QPointF(100, 0));
+    QCOMPARE(line.points().size(), 3);
+
+    line.setPoint(1, QPointF(50, 40));
+    line.insertPoint(2, QPointF(75, 35));
+    line.setSmooth(true);
+    const QJsonObject data = line.serialize(0);
+
+    LineItem restored;
+    restored.deserialize(data);
+    QCOMPARE(restored.points(), line.points());
+    QVERIFY(restored.isSmooth());
+    QVERIFY(restored.boundingBox().contains(QPointF(75, 25)));
+    QVERIFY(restored.boundingBox().contains(QPointF(50, 40)));
+
+    restored.removePoint(2);
+    QCOMPARE(restored.points().size(), 3);
+}
+
 void LineItemTest::shouldRoundTrip()
 {
     LineItem f;

@@ -14,9 +14,45 @@
 #include "item/line.hpp"
 #include "item/rectangle.hpp"
 #include "item/text.hpp"
+#include "serializer/deserializeutils.hpp"
+#include <QJsonObject>
 #include <QTextListFormat>
+#include <QUuid>
 
 using namespace Qt::Literals::StringLiterals;
+
+void ItemUtils::regenerateItemIds(const std::shared_ptr<Item> &item)
+{
+    if (!item) {
+        return;
+    }
+    item->setId(QUuid::createUuid().toByteArray(QUuid::Id128));
+    if (const auto group = std::dynamic_pointer_cast<GroupItem>(item)) {
+        for (const auto &child : group->items()) {
+            regenerateItemIds(child);
+        }
+    }
+}
+
+std::shared_ptr<Item> ItemUtils::duplicateItem(const std::shared_ptr<Item> &item)
+{
+    if (!item) {
+        return {};
+    }
+    std::shared_ptr<Item> copy;
+    if (const auto image = std::dynamic_pointer_cast<ImageItem>(item)) {
+        // QPixmap is implicitly shared, so duplicating a large image does
+        // not encode and decode it through JSON.
+        copy = std::make_shared<ImageItem>(*image);
+    } else {
+        copy = DeserializeUtils::deserializeItem(item->serialize(-1));
+    }
+    if (copy) {
+        regenerateItemIds(copy);
+    }
+    return copy;
+}
+
 Item::FormType ItemUtils::convertItemTypeStringToEnum(const QString &str)
 {
     if (str == u"FREEFORM") {

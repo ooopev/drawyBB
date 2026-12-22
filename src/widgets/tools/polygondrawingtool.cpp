@@ -15,6 +15,8 @@
 #include "context/coordinatetransformer.hpp"
 #include "context/renderingcontext.hpp"
 #include "context/spatialcontext.hpp"
+#include "context/selectioncontext.hpp"
+#include "components/toolbar.hpp"
 #include "context/uicontext.hpp"
 #include "event/event.hpp"
 #include "item/factory/itemfactory.hpp"
@@ -111,9 +113,18 @@ void PolygonDrawingTool::mouseReleased(ApplicationContext *context)
 
         QList<std::shared_ptr<Item>> itemVector{curItem};
         commandHistory->push(std::make_shared<InsertItemCommand>(std::move(itemVector)));
+        auto *toolbar = context->uiContext()->toolBar();
+        if (!toolbar->isToolLocked()) {
+            const QList<std::shared_ptr<Item>> selected{curItem};
+            context->selectionContext()->setSelectedItems(selected.begin(), selected.end());
+        }
 
         renderingContext->markForRender();
         renderingContext->markForUpdate();
+
+        if (!toolbar->isToolLocked()) {
+            toolbar->changeTool(Tool::Type::Selection);
+        }
 
         QObject::connect(
             renderingContext,
