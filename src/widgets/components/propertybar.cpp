@@ -51,6 +51,9 @@ PropertyBar::PropertyBar(ApplicationContext *context, QWidget *parent)
 QSize PropertyBar::sizeHint() const
 {
     QSize size = m_contentWidget->sizeHint();
+    if (m_compactPalette && !m_advancedOpen) {
+        return {58, size.height() + 6};
+    }
     const int availableWidth = parentWidget() ? parentWidget()->width() : 900;
     const int availableHeight = parentWidget() ? parentWidget()->height() : 800;
     size.setWidth(qMin(size.width() + 20, qMin(340, qMax(260, qRound(availableWidth * 0.42)))));
@@ -100,6 +103,28 @@ void PropertyBar::updateProperties(Tool &tool)
         return Property::propertyPriority(first) < Property::propertyPriority(second);
     });
 
+    const auto isAdvancedProperty = [](Property::Type property) {
+        return property == Property::Type::Opacity || property == Property::Type::StrokeWidth || property == Property::Type::StrokeStyle
+               || property == Property::Type::BackgroundStyle || property == Property::Type::StartArrowType
+               || property == Property::Type::EndArrowType;
+    };
+    QList<Property::Type> basicProperties;
+    for (const Property::Type property : std::as_const(properties)) {
+        if (!isAdvancedProperty(property)) basicProperties.append(property);
+    }
+    m_compactPalette = basicProperties.size() == 1
+                       && (basicProperties.first() == Property::Type::StrokeColor || basicProperties.first() == Property::Type::BackgroundColor);
+    if (m_compactPalette && !m_advancedOpen) {
+        setFixedWidth(58);
+    } else {
+        setMinimumWidth(0);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+    }
+    const int margins = style()->pixelMetric(QStyle::PM_ToolBarItemMargin) * 2;
+    m_layout->setContentsMargins(m_compactPalette ? 5 : margins, m_compactPalette ? 6 : margins, m_compactPalette ? 5 : margins,
+                                 m_compactPalette ? 6 : margins);
+    m_layout->setSpacing(m_compactPalette ? 4 : 10);
+
     auto advancedWidget = new QWidget(m_contentWidget);
     auto advancedLayout = new QVBoxLayout(advancedWidget);
     advancedLayout->setContentsMargins(0, 0, 0, 0);
@@ -109,15 +134,16 @@ void PropertyBar::updateProperties(Tool &tool)
     for (const Property::Type property : properties) {
         try {
             PropertyWidget *const widget{m_propertyManager->widget(property)};
-            const bool advanced = property == Property::Type::Opacity || property == Property::Type::StrokeWidth
-                                  || property == Property::Type::StrokeStyle || property == Property::Type::BackgroundStyle
-                                  || property == Property::Type::StartArrowType
-                                  || property == Property::Type::EndArrowType;
+            const bool advanced = isAdvancedProperty(property);
             auto section = new QWidget(advanced ? advancedWidget : m_contentWidget);
             auto sectionLayout = new QVBoxLayout(section);
             sectionLayout->setContentsMargins(0, 0, 0, 0);
             sectionLayout->setSpacing(3);
-            sectionLayout->addWidget(new QLabel(widget->name(), section));
+            if (!m_compactPalette || advanced) {
+                sectionLayout->addWidget(new QLabel(widget->name(), section));
+            } else {
+                section->setToolTip(widget->name());
+            }
             sectionLayout->addWidget(widget->widget());
             m_activeControls.append(widget->widget());
             if (advanced) {
@@ -135,18 +161,26 @@ void PropertyBar::updateProperties(Tool &tool)
 
     if (advancedCount > 0) {
         auto moreButton = new QToolButton(m_contentWidget);
-        moreButton->setText(i18n("More options"));
-        moreButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        moreButton->setText(m_compactPalette ? QString{} : i18n("More options"));
+        moreButton->setToolTip(i18n("More options"));
+        moreButton->setToolButtonStyle(m_compactPalette ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
         moreButton->setArrowType(m_advancedOpen ? Qt::UpArrow : Qt::DownArrow);
         moreButton->setAutoRaise(true);
+        if (m_compactPalette) moreButton->setFixedWidth(38);
         connect(moreButton, &QToolButton::clicked, this, [this, advancedWidget, moreButton] {
             m_advancedOpen = !m_advancedOpen;
+            if (m_compactPalette && !m_advancedOpen) {
+                setFixedWidth(58);
+            } else {
+                setMinimumWidth(0);
+                setMaximumWidth(QWIDGETSIZE_MAX);
+            }
             advancedWidget->setVisible(m_advancedOpen);
             moreButton->setArrowType(m_advancedOpen ? Qt::UpArrow : Qt::DownArrow);
             m_contentWidget->adjustSize();
             updateGeometry();
         });
-        m_layout->addWidget(moreButton);
+        m_layout->addWidget(moreButton, 0, m_compactPalette ? Qt::AlignHCenter : Qt::Alignment{});
         m_layout->addWidget(advancedWidget);
         advancedWidget->setVisible(m_advancedOpen);
     } else {

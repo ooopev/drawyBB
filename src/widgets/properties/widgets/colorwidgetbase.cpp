@@ -25,7 +25,7 @@ class ColorSwatchButton final : public QToolButton
 public:
     explicit ColorSwatchButton(QWidget *parent) : QToolButton(parent)
     {
-        setFixedSize(42, 40);
+        setFixedSize(38, 36);
         setCursor(Qt::PointingHandCursor);
         m_hoverAnimation.setDuration(150);
         m_hoverAnimation.setEasingCurve(QEasingCurve::OutCubic);
@@ -142,7 +142,7 @@ void ColorWidgetBase::initialize()
 
     auto colorButtonVLayout = new QVBoxLayout;
     colorButtonVLayout->setContentsMargins({});
-    colorButtonVLayout->setSpacing(8);
+    colorButtonVLayout->setSpacing(6);
     layout->addLayout(colorButtonVLayout);
 
     const auto colors{paletteColors()};

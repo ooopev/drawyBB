@@ -34,6 +34,7 @@ private:
     QScrollArea *m_scrollArea = nullptr;
     QList<QWidget *> m_activeControls;
     bool m_advancedOpen{false};
+    bool m_compactPalette{false};
     PropertyManager *m_propertyManager = nullptr;
     ApplicationContext *const m_context;
 
