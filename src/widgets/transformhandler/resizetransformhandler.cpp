@@ -132,11 +132,10 @@ TransformHandler::State ResizeTransformHandler::mouseMoved(ApplicationContext *c
         qreal scaleX{newWidth / m_initialSelectionBox.width()};
         qreal scaleY{newHeight / m_initialSelectionBox.height()};
 
-        const bool singleText{selectedItems.size() == 1 && (*selectedItems.begin())->formType() == Item::FormType::Text};
-        const bool sideHandle{m_activeHandleType == ResizeHandleType::Left || m_activeHandleType == ResizeHandleType::Right
-                              || m_activeHandleType == ResizeHandleType::Top || m_activeHandleType == ResizeHandleType::Bottom};
-        if (singleText) {
-            // Text cannot be mirrored or collapsed to zero size.
+        const bool singleMedia{selectedItems.size() == 1 && ((*selectedItems.begin())->formType() == Item::FormType::Text
+                                                                || (*selectedItems.begin())->formType() == Item::FormType::Image)};
+        if (singleMedia) {
+            // Text and photographs cannot be mirrored or collapsed to zero size.
             scaleX = std::max(scaleX, 0.05);
             scaleY = std::max(scaleY, 0.05);
         }
@@ -169,9 +168,8 @@ TransformHandler::State ResizeTransformHandler::mouseMoved(ApplicationContext *c
         const bool anyItemLocksAspectRatio{std::ranges::any_of(selectedItems, [](const auto &item) {
             return item->lockAspectRatioWhenResizing();
         })};
-        const bool freeTextResize{singleText && (sideHandle || uiContext->appEvent()->modifiers().testFlag(Qt::AltModifier))};
         const bool useLocked{uiContext->appEvent()->modifiers().testFlag(Qt::ShiftModifier) || !context->selectionContext()->hasSameOrientation()
-                             || (anyItemLocksAspectRatio && !freeTextResize)};
+                             || (anyItemLocksAspectRatio && !uiContext->appEvent()->modifiers().testFlag(Qt::AltModifier))};
 
         QRectF dirtyRegion;
         for (const auto &item : selectedItems) {

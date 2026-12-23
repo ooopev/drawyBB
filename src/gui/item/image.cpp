@@ -34,6 +34,11 @@ void ImageItem::commitTransformation()
     setDirty(true);
 }
 
+bool ImageItem::lockAspectRatioWhenResizing() const
+{
+    return true;
+}
+
 bool ImageItem::intersects(const QRectF &rect)
 {
     return transformObj().inverted().mapRect(rect).intersects(m_boundingBox.normalized());

@@ -20,6 +20,7 @@ public:
     void draw(QPainter &painter, const QPointF &offset) override;
 
     void commitTransformation() override;
+    [[nodiscard]] bool lockAspectRatioWhenResizing() const override;
 
     [[nodiscard]] bool intersects(const QRectF &rect) override;
 

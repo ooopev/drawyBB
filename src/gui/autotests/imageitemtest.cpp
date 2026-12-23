@@ -28,6 +28,7 @@ void ImageItemTest::shouldHaveDefaultValues()
     QCOMPARE(i.formType(), Item::FormType::Image);
     QVERIFY(!i.id().isEmpty());
     QVERIFY(!i.locked());
+    QVERIFY(i.lockAspectRatioWhenResizing());
 }
 
 void ImageItemTest::shouldSerializeDefaultValue()
