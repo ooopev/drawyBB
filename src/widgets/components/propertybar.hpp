@@ -6,7 +6,7 @@
 
 #include "frame.hpp"
 #include "properties/property.hpp"
-#include <QHBoxLayout>
+#include <QVBoxLayout>
 class QScrollArea;
 
 class Tool;
@@ -30,8 +30,10 @@ private:
     void assignPropertyValue(Property::Type property, PropertyWidget *widget);
 
     QWidget *m_contentWidget = nullptr; // Added container widget
-    QHBoxLayout *const m_layout;
+    QVBoxLayout *const m_layout;
     QScrollArea *m_scrollArea = nullptr;
+    QList<QWidget *> m_activeControls;
+    bool m_advancedOpen{false};
     PropertyManager *m_propertyManager = nullptr;
     ApplicationContext *const m_context;
 

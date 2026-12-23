@@ -11,7 +11,7 @@
 #include <QButtonGroup>
 #include <QColor>
 #include <QColorDialog>
-#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QToolButton>
 #include <QPainter>
 #include <QVariantAnimation>
@@ -25,7 +25,7 @@ class ColorSwatchButton final : public QToolButton
 public:
     explicit ColorSwatchButton(QWidget *parent) : QToolButton(parent)
     {
-        setFixedSize(30, 30);
+        setFixedSize(42, 40);
         setCursor(Qt::PointingHandCursor);
         m_hoverAnimation.setDuration(150);
         m_hoverAnimation.setEasingCurve(QEasingCurve::OutCubic);
@@ -84,7 +84,7 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QPointF center = rect().center();
-        const qreal radius = 8.5 + 2.0 * m_hover + m_selection;
+        const qreal radius = 11.5 + 1.5 * m_hover + m_selection;
         p.setPen(QPen(QColor(255, 255, 255, 100), 1));
         p.setBrush(m_displayColor);
         p.drawEllipse(center, radius, radius);
@@ -136,14 +136,14 @@ ColorWidgetBase::ColorWidgetBase(QWidget *parent)
 
 void ColorWidgetBase::initialize()
 {
-    auto layout{new QHBoxLayout{m_widget}};
+    auto layout{new QVBoxLayout{m_widget}};
     layout->setContentsMargins({});
-    layout->setAlignment(Qt::AlignLeft);
+    layout->setAlignment(Qt::AlignTop);
 
-    auto colorButtonHLayout = new QHBoxLayout;
-    colorButtonHLayout->setContentsMargins({});
-    colorButtonHLayout->setSpacing(0);
-    layout->addLayout(colorButtonHLayout);
+    auto colorButtonVLayout = new QVBoxLayout;
+    colorButtonVLayout->setContentsMargins({});
+    colorButtonVLayout->setSpacing(8);
+    layout->addLayout(colorButtonVLayout);
 
     const auto colors{paletteColors()};
     for (qsizetype pos = 0; pos < colors.size(); pos++) {
@@ -152,12 +152,12 @@ void ColorWidgetBase::initialize()
         auto btn{new ColorSwatchButton{m_widget}};
         btn->setCheckable(true);
         btn->setColor(color);
-        colorButtonHLayout->addWidget(btn);
+        colorButtonVLayout->addWidget(btn, 0, Qt::AlignHCenter);
 
         m_group->addButton(btn, static_cast<int>(pos));
     }
 
-    auto separator = new KSeparator(Qt::Vertical, m_widget);
+    auto separator = new KSeparator(Qt::Horizontal, m_widget);
     separator->setObjectName(u"separator"_s);
     layout->addWidget(separator);
 
@@ -174,7 +174,7 @@ void ColorWidgetBase::initialize()
         }
     });
 
-    layout->addWidget(m_currentColorButton);
+    layout->addWidget(m_currentColorButton, 0, Qt::AlignHCenter);
 
     connect(m_group, &QButtonGroup::idClicked, this, [this]() {
         const QColor selectedColor = m_group->checkedButton()->property("color-value").value<QColor>();

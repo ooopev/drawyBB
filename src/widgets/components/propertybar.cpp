@@ -7,6 +7,9 @@
 #include <QLabel>
 #include <QScrollArea>
 #include <QStyle>
+#include <QToolButton>
+#include <KLocalizedString>
+#include <utility>
 
 #include "context/applicationcontext.hpp"
 #include "context/selectioncontext.hpp"
@@ -21,22 +24,22 @@ using namespace Qt::Literals::StringLiterals;
 PropertyBar::PropertyBar(ApplicationContext *context, QWidget *parent)
     : Frame{parent}
     , m_contentWidget{new QWidget(this)}
-    , m_layout{new QHBoxLayout(m_contentWidget)}
+    , m_layout{new QVBoxLayout(m_contentWidget)}
     , m_context{context}
 {
     const int margins{style()->pixelMetric(QStyle::PM_ToolBarItemMargin) * 2};
     m_layout->setContentsMargins(margins, margins, margins, margins);
 
-    m_layout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    m_layout->setSpacing(6);
+    m_layout->setAlignment(Qt::AlignTop);
+    m_layout->setSpacing(10);
 
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidget(m_contentWidget);
 
     m_scrollArea->setWidgetResizable(false);
 
-    m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
     m_scrollArea->setFrameShape(QFrame::NoFrame);
 
@@ -48,11 +51,10 @@ PropertyBar::PropertyBar(ApplicationContext *context, QWidget *parent)
 QSize PropertyBar::sizeHint() const
 {
     QSize size = m_contentWidget->sizeHint();
-    const int available = parentWidget() ? parentWidget()->width() : 900;
-    const int maxWidth = qMax(240, qRound(available * 0.72));
-    const bool needsScroll = size.width() + 16 > maxWidth;
-    size.setWidth(qMin(size.width() + 16, maxWidth));
-    size.setHeight(size.height() + 8 + (needsScroll ? style()->pixelMetric(QStyle::PM_ScrollBarExtent) : 0));
+    const int availableWidth = parentWidget() ? parentWidget()->width() : 900;
+    const int availableHeight = parentWidget() ? parentWidget()->height() : 800;
+    size.setWidth(qMin(size.width() + 20, qMin(340, qMax(260, qRound(availableWidth * 0.42)))));
+    size.setHeight(qMin(size.height() + 12, qMax(220, qRound(availableHeight * 0.68))));
     return size;
 }
 
@@ -76,18 +78,18 @@ void PropertyBar::updateProperties(Tool &tool)
 
     hide();
 
-    // remove existing widgets
+    for (QWidget *control : std::as_const(m_activeControls)) {
+        control->hide();
+        control->setParent(nullptr);
+    }
+    m_activeControls.clear();
+
+    // Remove old sections while keeping reusable property controls alive.
     const QLayoutItem *curItem = nullptr;
     while ((curItem = m_layout->takeAt(0)) != nullptr) {
         QWidget *widget = curItem->widget();
         if (widget) {
-            widget->hide();
-            widget->setParent(nullptr);
-
-            // this is the property label
-            if (qobject_cast<QLabel *>(widget) != nullptr) {
-                widget->deleteLater();
-            }
+            widget->deleteLater();
         }
         delete curItem;
     }
@@ -98,21 +100,57 @@ void PropertyBar::updateProperties(Tool &tool)
         return Property::propertyPriority(first) < Property::propertyPriority(second);
     });
 
+    auto advancedWidget = new QWidget(m_contentWidget);
+    auto advancedLayout = new QVBoxLayout(advancedWidget);
+    advancedLayout->setContentsMargins(0, 0, 0, 0);
+    advancedLayout->setSpacing(10);
+    int advancedCount = 0;
+
     for (const Property::Type property : properties) {
         try {
             PropertyWidget *const widget{m_propertyManager->widget(property)};
-
-            auto widgetLabel{new QLabel{widget->name(), m_contentWidget}};
-
-            m_layout->addWidget(widgetLabel);
-            m_layout->addWidget(widget->widget());
-            m_layout->addSpacing(10);
-
+            const bool advanced = property == Property::Type::Opacity || property == Property::Type::StrokeWidth
+                                  || property == Property::Type::StrokeStyle || property == Property::Type::BackgroundStyle
+                                  || property == Property::Type::StartArrowType
+                                  || property == Property::Type::EndArrowType;
+            auto section = new QWidget(advanced ? advancedWidget : m_contentWidget);
+            auto sectionLayout = new QVBoxLayout(section);
+            sectionLayout->setContentsMargins(0, 0, 0, 0);
+            sectionLayout->setSpacing(3);
+            sectionLayout->addWidget(new QLabel(widget->name(), section));
+            sectionLayout->addWidget(widget->widget());
+            m_activeControls.append(widget->widget());
+            if (advanced) {
+                advancedLayout->addWidget(section);
+                ++advancedCount;
+            } else {
+                m_layout->addWidget(section);
+            }
             widget->widget()->show();
             assignPropertyValue(property, widget);
         } catch (const std::logic_error &) { // NOLINT(bugprone-empty-catch)
             // ignore since the item does not support this property
         }
+    }
+
+    if (advancedCount > 0) {
+        auto moreButton = new QToolButton(m_contentWidget);
+        moreButton->setText(i18n("More options"));
+        moreButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        moreButton->setArrowType(m_advancedOpen ? Qt::UpArrow : Qt::DownArrow);
+        moreButton->setAutoRaise(true);
+        connect(moreButton, &QToolButton::clicked, this, [this, advancedWidget, moreButton] {
+            m_advancedOpen = !m_advancedOpen;
+            advancedWidget->setVisible(m_advancedOpen);
+            moreButton->setArrowType(m_advancedOpen ? Qt::UpArrow : Qt::DownArrow);
+            m_contentWidget->adjustSize();
+            updateGeometry();
+        });
+        m_layout->addWidget(moreButton);
+        m_layout->addWidget(advancedWidget);
+        advancedWidget->setVisible(m_advancedOpen);
+    } else {
+        delete advancedWidget;
     }
 
     if (properties.empty()) {
