@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "colorwidgetbase.hpp"
+#include "common/boardappearance.hpp"
 #include "context/uicontext.hpp"
 #include "drawyglobalconfig.h"
 #include <KLocalizedString>
@@ -12,10 +13,107 @@
 #include <QColorDialog>
 #include <QHBoxLayout>
 #include <QToolButton>
+#include <QPainter>
+#include <QVariantAnimation>
+#include <QEnterEvent>
 using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
+class ColorSwatchButton final : public QToolButton
+{
+public:
+    explicit ColorSwatchButton(QWidget *parent) : QToolButton(parent)
+    {
+        setFixedSize(30, 30);
+        setCursor(Qt::PointingHandCursor);
+        m_hoverAnimation.setDuration(150);
+        m_hoverAnimation.setEasingCurve(QEasingCurve::OutCubic);
+        connect(&m_hoverAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_hover = value.toReal();
+            update();
+        });
+        m_selectionAnimation.setDuration(180);
+        m_selectionAnimation.setEasingCurve(QEasingCurve::OutBack);
+        connect(&m_selectionAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_selection = value.toReal();
+            update();
+        });
+        connect(this, &QToolButton::toggled, this, [this](bool selected) {
+            m_selectionAnimation.stop();
+            m_selectionAnimation.setStartValue(m_selection);
+            m_selectionAnimation.setEndValue(selected ? 1.0 : 0.0);
+            m_selectionAnimation.start();
+        });
+        m_colorAnimation.setDuration(220);
+        connect(&m_colorAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_displayColor = value.value<QColor>();
+            update();
+        });
+    }
+
+    void setColor(const QColor &color)
+    {
+        setProperty("color-value", color);
+        m_colorAnimation.stop();
+        if (!m_displayColor.isValid() || !isVisible()) {
+            m_displayColor = color;
+            update();
+            return;
+        }
+        m_colorAnimation.setStartValue(m_displayColor);
+        m_colorAnimation.setEndValue(color);
+        m_colorAnimation.start();
+    }
+
+protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        animateHover(1.0);
+        QToolButton::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        animateHover(0.0);
+        QToolButton::leaveEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QPointF center = rect().center();
+        const qreal radius = 8.5 + 2.0 * m_hover + m_selection;
+        p.setPen(QPen(QColor(255, 255, 255, 100), 1));
+        p.setBrush(m_displayColor);
+        p.drawEllipse(center, radius, radius);
+        if (m_selection > 0.01 || m_hover > 0.01) {
+            QColor ring = BoardAppearance::accent();
+            ring.setAlphaF(qMin(1.0, 0.35 * m_hover + 0.9 * m_selection));
+            p.setPen(QPen(ring, 1.5 + m_selection));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(center, radius + 3.0, radius + 3.0);
+        }
+    }
+
+private:
+    void animateHover(qreal target)
+    {
+        m_hoverAnimation.stop();
+        m_hoverAnimation.setStartValue(m_hover);
+        m_hoverAnimation.setEndValue(target);
+        m_hoverAnimation.start();
+    }
+
+    QVariantAnimation m_hoverAnimation;
+    QVariantAnimation m_selectionAnimation;
+    QVariantAnimation m_colorAnimation;
+    QColor m_displayColor;
+    qreal m_hover{0};
+    qreal m_selection{0};
+};
+
 QList<QColor> paletteColors()
 {
     const bool isDark{UIContext::isDarkTheme()};
@@ -51,10 +149,9 @@ void ColorWidgetBase::initialize()
     for (qsizetype pos = 0; pos < colors.size(); pos++) {
         const auto color{colors[pos]};
 
-        auto btn{new QToolButton{m_widget}};
+        auto btn{new ColorSwatchButton{m_widget}};
         btn->setCheckable(true);
-        btn->setStyleSheet(u"background-color: "_s + color.name());
-        btn->setProperty("color-value", color);
+        btn->setColor(color);
         colorButtonHLayout->addWidget(btn);
 
         m_group->addButton(btn, static_cast<int>(pos));
@@ -64,7 +161,7 @@ void ColorWidgetBase::initialize()
     separator->setObjectName(u"separator"_s);
     layout->addWidget(separator);
 
-    m_currentColorButton = new QToolButton{m_widget};
+    m_currentColorButton = new ColorSwatchButton{m_widget};
     m_currentColorButton->setObjectName(u"m_currentColorButton"_s);
     m_currentColorButton->setCheckable(false);
     m_currentColorButton->setToolTip(i18nc("@info:tooltip", "Select Custom Color"));
@@ -103,15 +200,13 @@ void ColorWidgetBase::updateWidget()
         }
 
         btn->setCheckable(true);
-        btn->setStyleSheet(u"background-color: "_s + color.name());
-        btn->setProperty("color-value", color);
+        static_cast<ColorSwatchButton *>(btn)->setColor(color);
     }
 }
 
 void ColorWidgetBase::assignCurrentColor(const QColor &col)
 {
-    m_currentColorButton->setProperty("color-value", col);
-    m_currentColorButton->setStyleSheet(u"QToolButton { background-color: "_s + col.name() + u"; }"_s);
+    static_cast<ColorSwatchButton *>(m_currentColorButton)->setColor(col);
 }
 
 QString ColorWidgetBase::name() const

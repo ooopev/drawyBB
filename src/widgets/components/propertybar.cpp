@@ -21,33 +21,38 @@ using namespace Qt::Literals::StringLiterals;
 PropertyBar::PropertyBar(ApplicationContext *context, QWidget *parent)
     : Frame{parent}
     , m_contentWidget{new QWidget(this)}
-    , m_layout{new QVBoxLayout(m_contentWidget)}
+    , m_layout{new QHBoxLayout(m_contentWidget)}
     , m_context{context}
 {
     const int margins{style()->pixelMetric(QStyle::PM_ToolBarItemMargin) * 2};
     m_layout->setContentsMargins(margins, margins, margins, margins);
 
-    m_layout->setAlignment(Qt::AlignTop);
+    m_layout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_layout->setSpacing(6);
 
-    QScrollArea *scrollArea = new QScrollArea(this);
-    scrollArea->setWidget(m_contentWidget);
+    m_scrollArea = new QScrollArea(this);
+    m_scrollArea->setWidget(m_contentWidget);
 
-    scrollArea->setWidgetResizable(true);
+    m_scrollArea->setWidgetResizable(false);
 
-    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    scrollArea->setFrameShape(QFrame::NoFrame);
+    m_scrollArea->setFrameShape(QFrame::NoFrame);
 
     auto mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
-    mainLayout->addWidget(scrollArea);
+    mainLayout->addWidget(m_scrollArea);
 }
 
 QSize PropertyBar::sizeHint() const
 {
     QSize size = m_contentWidget->sizeHint();
-    size.setWidth(size.width() + style()->pixelMetric(QStyle::PM_ScrollBarExtent));
+    const int available = parentWidget() ? parentWidget()->width() : 900;
+    const int maxWidth = qMax(240, qRound(available * 0.72));
+    const bool needsScroll = size.width() + 16 > maxWidth;
+    size.setWidth(qMin(size.width() + 16, maxWidth));
+    size.setHeight(size.height() + 8 + (needsScroll ? style()->pixelMetric(QStyle::PM_ScrollBarExtent) : 0));
     return size;
 }
 
@@ -101,6 +106,7 @@ void PropertyBar::updateProperties(Tool &tool)
 
             m_layout->addWidget(widgetLabel);
             m_layout->addWidget(widget->widget());
+            m_layout->addSpacing(10);
 
             widget->widget()->show();
             assignPropertyValue(property, widget);
@@ -116,6 +122,8 @@ void PropertyBar::updateProperties(Tool &tool)
     }
 
     update();
+    m_contentWidget->adjustSize();
+    updateGeometry();
 
     m_updateInProgress = false;
 }

@@ -77,12 +77,6 @@ void TextItem::draw(QPainter &painter, const QPointF &offset)
     painter.translate(m_boundingBox.topLeft() - offset);
     painter.setOpacity(painter.opacity() * (property(Property::Type::Opacity).value<int>() / 255.0));
 
-    if (m_isHorizontalResize) {
-        QTransform transform{m_transform};
-        const auto [scaleX, scaleY]{Common::Utils::Math::extractScale(transform)};
-        painter.scale(1.0 / scaleX, 1.0);
-    }
-
     QAbstractTextDocumentLayout::PaintContext ctx;
     if (m_mode == Mode::Edit && m_cursor.hasSelection()) {
         // draw selection
@@ -116,37 +110,20 @@ void TextItem::draw(QPainter &painter, const QPointF &offset)
 void TextItem::resize(const QTransform operation)
 {
     Item::resize(operation);
-
-    const QSignalBlocker blocker{m_document};
-    QTransform transform{m_transform};
-    const auto [scaleX, scaleY]{Common::Utils::Math::extractScale(transform)};
-
-    m_isHorizontalResize = m_mode == Mode::Normal && qFuzzyCompare(1.0, scaleY) && !qFuzzyCompare(1.0, scaleX);
-
-    if (m_isHorizontalResize) {
-        const qreal width = m_wrapWidth > 0 ? m_wrapWidth : m_boundingBox.width();
-        const qreal targetWidth = std::max(width * scaleX, minWrapWidth());
-
-        if (qRound(m_document.textWidth()) != targetWidth) {
-            m_document.setTextWidth(targetWidth);
-            m_boundingBox.setHeight(m_document.size().height());
-        }
-    }
 }
 
 void TextItem::commitTransformation()
 {
+    const QRectF oldBox = m_boundingBox;
+    const QPointF targetTopLeft = m_transform.map(oldBox.topLeft());
     const auto [scaleX, scaleY]{Common::Utils::Math::extractScale(m_transform)};
-    const QTransform filtered{scaleX, 0, 0, scaleY, 0, 0};
-
-    if (m_isHorizontalResize) {
-        const qreal width = m_wrapWidth > 0 ? m_wrapWidth : m_boundingBox.width();
-        m_wrapWidth = std::max(width * scaleX, minWrapWidth());
-    } else if (m_wrapWidth > 0) {
-        m_wrapWidth = std::max(m_wrapWidth * scaleX, minWrapWidth());
+    // Bake the vertical scale into the font, and keep only the extra horizontal
+    // stretch in the transform. This makes side handles resize text visually
+    // without changing line wrapping or losing the requested width.
+    if (m_wrapWidth > 0) {
+        m_wrapWidth = std::max(m_wrapWidth * scaleY, minWrapWidth());
     }
-
-    m_boundingBox = filtered.map(m_boundingBox).boundingRect();
+    m_boundingBox = QTransform::fromScale(scaleY, scaleY).map(m_boundingBox).boundingRect();
 
     if (!qFuzzyCompare(1.0, scaleY)) {
         const qreal curFontSize{property(Property::Type::FontSize).value<qreal>()};
@@ -155,7 +132,15 @@ void TextItem::commitTransformation()
         Item::setProperty(Property::Type::FontSize, Property{newFontSize, Property::Type::FontSize});
     }
     updateIntendWidth();
-    m_isHorizontalResize = false;
+    if (!qFuzzyCompare(scaleX, scaleY) && m_boundingBox.width() > 0 && m_boundingBox.height() > 0) {
+        // Text metrics do not grow linearly with point size. Keep the handle's
+        // requested geometry exact after the document has reflowed.
+        m_transform.scale(oldBox.width() * scaleX / m_boundingBox.width(), oldBox.height() * scaleY / m_boundingBox.height());
+        const QPointF actualTopLeft = m_transform.map(m_boundingBox.topLeft());
+        const QPointF correction = targetTopLeft - actualTopLeft;
+        m_transform.setMatrix(m_transform.m11(), m_transform.m12(), m_transform.m13(), m_transform.m21(), m_transform.m22(), m_transform.m23(),
+                              m_transform.dx() + correction.x(), m_transform.dy() + correction.y(), m_transform.m33());
+    }
 }
 
 void TextItem::scaleTextFragments(const qreal scaleY)
@@ -661,7 +646,7 @@ void TextItem::deserialize(const QJsonObject &obj)
 
 bool TextItem::needsCaching() const
 {
-    return !m_isHorizontalResize;
+    return true;
 }
 
 QDebug operator<<(QDebug d, const TextItem &t)

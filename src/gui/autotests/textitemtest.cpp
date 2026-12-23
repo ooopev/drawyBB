@@ -72,6 +72,37 @@ void TextItemTest::shouldTestTransformations()
     QCOMPARE(i.transformObj(), QTransform());
 }
 
+void TextItemTest::shouldResizeAxesIndependently()
+{
+    TextItem item;
+    item.setProperty(Property::Type::FontSize, Property(20, Property::Type::FontSize));
+    item.createTextBox(QPointF(10, 10));
+    item.cursor().insertText(u"Wide text"_s);
+    const QSizeF original = item.boundingBox().size();
+
+    item.resize(QTransform::fromScale(2.0, 1.0));
+    item.commitTransformation();
+    QVERIFY(qAbs(item.boundingBox().width() - original.width() * 2.0) < 3.0);
+    QVERIFY(qAbs(item.boundingBox().height() - original.height()) < 2.0);
+    QCOMPARE(item.property(Property::Type::FontSize).value<int>(), 20);
+
+    item.resize(QTransform::fromScale(1.0, 1.5));
+    item.commitTransformation();
+    QVERIFY(qAbs(item.boundingBox().width() - original.width() * 2.0) < 4.0);
+    QVERIFY(qAbs(item.boundingBox().height() - original.height() * 1.5) < 4.0);
+    QCOMPARE(item.property(Property::Type::FontSize).value<int>(), 30);
+
+    TextItem restored;
+    restored.deserialize(item.serialize(0));
+    QVERIFY(qAbs(restored.boundingBox().width() - item.boundingBox().width()) < 2.0);
+    QVERIFY(qAbs(restored.boundingBox().height() - item.boundingBox().height()) < 2.0);
+
+    item.resize(QTransform::fromScale(1.0, 1.0 / 1.5));
+    item.commitTransformation();
+    QVERIFY(qAbs(item.boundingBox().width() - original.width() * 2.0) < 4.0);
+    QVERIFY(qAbs(item.boundingBox().height() - original.height()) < 4.0);
+}
+
 void TextItemTest::shouldTestIntersects()
 {
     TextItem i;

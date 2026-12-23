@@ -132,13 +132,13 @@ TransformHandler::State ResizeTransformHandler::mouseMoved(ApplicationContext *c
         qreal scaleX{newWidth / m_initialSelectionBox.width()};
         qreal scaleY{newHeight / m_initialSelectionBox.height()};
 
-        const bool textWrap{selectedItems.size() == 1 && (*selectedItems.begin())->formType() == Item::FormType::Text
-                            && (m_activeHandleType == ResizeHandleType::Left || m_activeHandleType == ResizeHandleType::Right)};
-
-        if (textWrap) {
-            const auto *textItem = static_cast<TextItem *>(selectedItems.begin()->get());
-            scaleX = std::max(scaleX, textItem->minWrapWidth() / m_initialSelectionBox.width());
-            scaleY = 1.0;
+        const bool singleText{selectedItems.size() == 1 && (*selectedItems.begin())->formType() == Item::FormType::Text};
+        const bool sideHandle{m_activeHandleType == ResizeHandleType::Left || m_activeHandleType == ResizeHandleType::Right
+                              || m_activeHandleType == ResizeHandleType::Top || m_activeHandleType == ResizeHandleType::Bottom};
+        if (singleText) {
+            // Text cannot be mirrored or collapsed to zero size.
+            scaleX = std::max(scaleX, 0.05);
+            scaleY = std::max(scaleY, 0.05);
         }
 
         QTransform newTransform{m_initialSelectionTransform};
@@ -159,7 +159,7 @@ TransformHandler::State ResizeTransformHandler::mouseMoved(ApplicationContext *c
         newTransformLocked.translate(-centerOfScale.x(), -centerOfScale.y());
 
         // we don't want the scale to ever be 0
-        if (newTransform.m11() == 0 || newTransform.m22() == 0) {
+        if (qFuzzyIsNull(scaleX) || qFuzzyIsNull(scaleY)) {
             return TransformHandler::State::Locked;
         }
 
@@ -169,9 +169,9 @@ TransformHandler::State ResizeTransformHandler::mouseMoved(ApplicationContext *c
         const bool anyItemLocksAspectRatio{std::ranges::any_of(selectedItems, [](const auto &item) {
             return item->lockAspectRatioWhenResizing();
         })};
-        const bool useLocked{
-            (uiContext->appEvent()->modifiers().testFlag(Qt::ShiftModifier) || !context->selectionContext()->hasSameOrientation() || anyItemLocksAspectRatio)
-            && !textWrap};
+        const bool freeTextResize{singleText && (sideHandle || uiContext->appEvent()->modifiers().testFlag(Qt::AltModifier))};
+        const bool useLocked{uiContext->appEvent()->modifiers().testFlag(Qt::ShiftModifier) || !context->selectionContext()->hasSameOrientation()
+                             || (anyItemLocksAspectRatio && !freeTextResize)};
 
         QRectF dirtyRegion;
         for (const auto &item : selectedItems) {

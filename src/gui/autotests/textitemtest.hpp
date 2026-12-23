@@ -19,6 +19,7 @@ private Q_SLOTS:
     void shouldHaveDefaultValues();
     void shouldSerializeDefaultValue();
     void shouldTestTransformations();
+    void shouldResizeAxesIndependently();
     void shouldTestIntersects();
     void shouldRoundTrip();
     void shouldTestLoadPlainText();
