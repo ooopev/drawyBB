@@ -128,16 +128,17 @@ void Canvas::paintBoardBackground()
         };
 
         if (m_boardBackgroundMode == QLatin1String("gradient")) {
+            const QColor tone = dark ? mixed(m_canvasBg, Qt::black, 0.26) : mixed(m_canvasBg, Qt::black, 0.07);
             QLinearGradient base(rect.topLeft(), rect.bottomRight());
-            base.setColorAt(0.0, mixed(m_canvasBg, accent, dark ? 0.14 : 0.06));
-            base.setColorAt(0.52, m_canvasBg);
-            base.setColorAt(1.0, mixed(m_canvasBg, dark ? QColor(Qt::black) : QColor(Qt::white), 0.12));
+            base.setColorAt(0.0, mixed(tone, accent, dark ? 0.07 : 0.04));
+            base.setColorAt(0.52, tone);
+            base.setColorAt(1.0, mixed(tone, Qt::black, dark ? 0.14 : 0.06));
             background.fillRect(rect, base);
 
             glow(QPointF(rect.width() * 0.84, rect.height() * 0.10), rect.width() * 0.85,
-                 mixed(m_canvasBg, accent, dark ? 0.32 : 0.15));
+                 mixed(tone, accent, dark ? 0.17 : 0.10));
             glow(QPointF(rect.width() * 0.10, rect.height() * 0.92), rect.width() * 0.75,
-                 mixed(m_canvasBg, accent, dark ? 0.16 : 0.08));
+                 mixed(tone, accent, dark ? 0.08 : 0.05));
         } else if (m_boardBackgroundMode == QLatin1String("wallpaper") && !m_wallpaperPath.isEmpty()) {
             QImageReader reader(m_wallpaperPath);
             reader.setAutoTransform(true);
