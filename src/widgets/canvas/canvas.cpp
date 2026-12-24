@@ -9,6 +9,8 @@
 #include <QScreen>
 #include <QShowEvent>
 #include <QCursor>
+#include <QImageReader>
+#include <QLinearGradient>
 #include <cmath>
 
 Canvas::Canvas(QWidget *parent)
@@ -87,8 +89,67 @@ QColor Canvas::overlayBg() const
 
 void Canvas::setCanvasBg(const QColor &color)
 {
+    if (m_canvasBg == color) return;
+    m_backgroundCache = {};
     m_canvasBg = color;
     m_canvas->fill(color);
+}
+
+void Canvas::setBoardBackground(const QString &mode, const QString &wallpaperPath)
+{
+    if (m_boardBackgroundMode == mode && m_wallpaperPath == wallpaperPath) return;
+    m_boardBackgroundMode = mode;
+    m_wallpaperPath = wallpaperPath;
+    m_backgroundCache = {};
+}
+
+void Canvas::paintBoardBackground()
+{
+    if (m_backgroundCache.size() != m_canvas->size()) {
+        m_backgroundCache = QPixmap(m_canvas->size());
+        m_backgroundCache.fill(m_canvasBg);
+        QPainter background(&m_backgroundCache);
+        const QRect rect = m_backgroundCache.rect();
+
+        if (m_boardBackgroundMode == QLatin1String("gradient")) {
+            const QColor accent = BoardAppearance::accent();
+            QColor near = m_canvasBg;
+            const qreal blend = m_canvasBg.lightnessF() < 0.5 ? 0.13 : 0.10;
+            near.setRed(qRound(m_canvasBg.red() * (1.0 - blend) + accent.red() * blend));
+            near.setGreen(qRound(m_canvasBg.green() * (1.0 - blend) + accent.green() * blend));
+            near.setBlue(qRound(m_canvasBg.blue() * (1.0 - blend) + accent.blue() * blend));
+            QLinearGradient gradient(rect.topLeft(), rect.bottomRight());
+            gradient.setColorAt(0.0, m_canvasBg);
+            gradient.setColorAt(0.55, near);
+            gradient.setColorAt(1.0, m_canvasBg);
+            background.fillRect(rect, gradient);
+        } else if (m_boardBackgroundMode == QLatin1String("wallpaper") && !m_wallpaperPath.isEmpty()) {
+            QImageReader reader(m_wallpaperPath);
+            reader.setAutoTransform(true);
+            const QSize sourceSize = reader.size();
+            if (sourceSize.isValid()) {
+                QSize decodeSize = sourceSize.scaled(rect.size(), Qt::KeepAspectRatioByExpanding);
+                if (decodeSize.width() > 4096 || decodeSize.height() > 4096) {
+                    decodeSize.scale(QSize(4096, 4096), Qt::KeepAspectRatio);
+                }
+                reader.setScaledSize(decodeSize);
+            }
+            const QImage image = reader.read();
+            if (!image.isNull()) {
+                const QPixmap picture = QPixmap::fromImage(image);
+                const QSize target = picture.size().scaled(rect.size(), Qt::KeepAspectRatioByExpanding);
+                const QPoint topLeft((rect.width() - target.width()) / 2, (rect.height() - target.height()) / 2);
+                background.setRenderHint(QPainter::SmoothPixmapTransform);
+                background.drawPixmap(QRect(topLeft, target), picture);
+                QColor tint = m_canvasBg;
+                tint.setAlpha(m_canvasBg.lightnessF() < 0.5 ? 75 : 35);
+                background.fillRect(rect, tint);
+            }
+        }
+    }
+
+    QPainter painter(m_canvas.get());
+    painter.drawPixmap(0, 0, m_backgroundCache);
 }
 
 void Canvas::setBoardGridEnabled(bool enabled)

@@ -24,6 +24,8 @@ public:
     [[nodiscard]] QColor canvasBg() const;
     [[nodiscard]] QColor overlayBg() const;
     void setCanvasBg(const QColor &color);
+    void setBoardBackground(const QString &mode, const QString &wallpaperPath);
+    void paintBoardBackground();
     void setOverlayBg(const QColor &color);
 
     [[nodiscard]] qreal scale() const;
@@ -85,6 +87,9 @@ private:
     std::unique_ptr<QPixmap> m_overlay;
 
     QColor m_canvasBg{};
+    QString m_boardBackgroundMode{QStringLiteral("solid")};
+    QString m_wallpaperPath;
+    QPixmap m_backgroundCache;
     QColor m_overlayBg{};
 
     QSize m_sizeHint{500, 500};

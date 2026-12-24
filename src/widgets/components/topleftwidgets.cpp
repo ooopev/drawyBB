@@ -16,6 +16,7 @@
 #include <KSharedConfig>
 #include <QActionGroup>
 #include <QMenu>
+#include <QFileDialog>
 #include <QPainter>
 #include <QStyle>
 #include <QToolButton>
@@ -95,6 +96,45 @@ TopLeftWidgets::TopLeftWidgets(ActionManager *actionManager, QWidget *parent)
     addPreset(QStringLiteral("plum"), i18n("Velvet plum"), QColor("#302439"));
     addPreset(QStringLiteral("graphite"), i18n("Graphite"), QColor("#252a31"));
     addPreset(QStringLiteral("paper"), i18n("Warm paper"), QColor("#f5f0e5"));
+
+    boardMenu->addSeparator();
+    auto backgroundGroup = new QActionGroup(boardMenu);
+    auto solidBackground = boardMenu->addAction(i18n("Solid background"));
+    auto gradientBackground = boardMenu->addAction(i18n("Soft gradient"));
+    auto wallpaperBackground = boardMenu->addAction(i18n("Wallpaper"));
+    const QString backgroundMode = boardConfig.readEntry("BackgroundMode", QStringLiteral("solid"));
+    const QString wallpaperPath = boardConfig.readEntry("WallpaperPath", QString{});
+    for (auto action : {solidBackground, gradientBackground, wallpaperBackground}) {
+        action->setCheckable(true);
+        backgroundGroup->addAction(action);
+    }
+    solidBackground->setChecked(backgroundMode == QLatin1String("solid"));
+    gradientBackground->setChecked(backgroundMode == QLatin1String("gradient"));
+    wallpaperBackground->setChecked(backgroundMode == QLatin1String("wallpaper"));
+    wallpaperBackground->setEnabled(!wallpaperPath.isEmpty());
+    const auto selectBackgroundMode = [this](const QString &mode) {
+        KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+        config.writeEntry("BackgroundMode", mode);
+        config.sync();
+        Q_EMIT boardAppearanceChanged();
+    };
+    connect(solidBackground, &QAction::triggered, this, [selectBackgroundMode] { selectBackgroundMode(QStringLiteral("solid")); });
+    connect(gradientBackground, &QAction::triggered, this, [selectBackgroundMode] { selectBackgroundMode(QStringLiteral("gradient")); });
+    connect(wallpaperBackground, &QAction::triggered, this, [selectBackgroundMode] { selectBackgroundMode(QStringLiteral("wallpaper")); });
+
+    auto chooseWallpaper = boardMenu->addAction(i18n("Choose wallpaper image…"));
+    connect(chooseWallpaper, &QAction::triggered, this, [this, wallpaperBackground] {
+        KConfigGroup config(KSharedConfig::openConfig(), QStringLiteral("BoardAppearance"));
+        const QString path = QFileDialog::getOpenFileName(this, i18n("Choose wallpaper image"), config.readEntry("WallpaperPath", QString{}),
+                                                          i18n("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif);;All files (*)"));
+        if (path.isEmpty()) return;
+        config.writeEntry("WallpaperPath", path);
+        config.writeEntry("BackgroundMode", QStringLiteral("wallpaper"));
+        config.sync();
+        wallpaperBackground->setEnabled(true);
+        wallpaperBackground->setChecked(true);
+        Q_EMIT boardAppearanceChanged();
+    });
 
     // Add more actions as required
     connect(menu, &QMenu::aboutToShow, this, [menu, boardMenu, actionManager, this]() -> void {

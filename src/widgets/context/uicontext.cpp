@@ -152,6 +152,8 @@ void UIContext::slotThemeChanged()
     }
     QCoreApplication::instance()->setProperty("drawyBoardAccent", accent);
     auto rendering = m_applicationContext->renderingContext();
+    rendering->canvas()->setBoardBackground(boardConfig.readEntry("BackgroundMode", QStringLiteral("solid")),
+                                            boardConfig.readEntry("WallpaperPath", QString{}));
     rendering->canvas()->setBoardGridEnabled(boardConfig.readEntry("GridEnabled", true));
     rendering->setCanvasBackground(bgColor);
     for (auto *frame : m_applicationContext->parentWidget()->findChildren<Frame *>()) frame->update();
