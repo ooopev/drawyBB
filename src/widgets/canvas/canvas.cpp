@@ -11,6 +11,7 @@
 #include <QCursor>
 #include <QImageReader>
 #include <QLinearGradient>
+#include <QRadialGradient>
 #include <cmath>
 
 Canvas::Canvas(QWidget *parent)
@@ -110,19 +111,33 @@ void Canvas::paintBoardBackground()
         m_backgroundCache.fill(m_canvasBg);
         QPainter background(&m_backgroundCache);
         const QRect rect = m_backgroundCache.rect();
+        const QColor accent = BoardAppearance::accent();
+        const bool dark = m_canvasBg.lightnessF() < 0.5;
+        const auto mixed = [](const QColor &first, const QColor &second, qreal amount) {
+            return QColor::fromRgbF(first.redF() * (1.0 - amount) + second.redF() * amount,
+                                    first.greenF() * (1.0 - amount) + second.greenF() * amount,
+                                    first.blueF() * (1.0 - amount) + second.blueF() * amount);
+        };
+        const auto glow = [&](const QPointF &center, qreal radius, const QColor &color) {
+            QRadialGradient light(center, radius);
+            light.setColorAt(0.0, color);
+            QColor transparent = color;
+            transparent.setAlpha(0);
+            light.setColorAt(1.0, transparent);
+            background.fillRect(rect, light);
+        };
 
         if (m_boardBackgroundMode == QLatin1String("gradient")) {
-            const QColor accent = BoardAppearance::accent();
-            QColor near = m_canvasBg;
-            const qreal blend = m_canvasBg.lightnessF() < 0.5 ? 0.13 : 0.10;
-            near.setRed(qRound(m_canvasBg.red() * (1.0 - blend) + accent.red() * blend));
-            near.setGreen(qRound(m_canvasBg.green() * (1.0 - blend) + accent.green() * blend));
-            near.setBlue(qRound(m_canvasBg.blue() * (1.0 - blend) + accent.blue() * blend));
-            QLinearGradient gradient(rect.topLeft(), rect.bottomRight());
-            gradient.setColorAt(0.0, m_canvasBg);
-            gradient.setColorAt(0.55, near);
-            gradient.setColorAt(1.0, m_canvasBg);
-            background.fillRect(rect, gradient);
+            QLinearGradient base(rect.topLeft(), rect.bottomRight());
+            base.setColorAt(0.0, mixed(m_canvasBg, accent, dark ? 0.14 : 0.06));
+            base.setColorAt(0.52, m_canvasBg);
+            base.setColorAt(1.0, mixed(m_canvasBg, dark ? QColor(Qt::black) : QColor(Qt::white), 0.12));
+            background.fillRect(rect, base);
+
+            glow(QPointF(rect.width() * 0.84, rect.height() * 0.10), rect.width() * 0.85,
+                 mixed(m_canvasBg, accent, dark ? 0.32 : 0.15));
+            glow(QPointF(rect.width() * 0.10, rect.height() * 0.92), rect.width() * 0.75,
+                 mixed(m_canvasBg, accent, dark ? 0.16 : 0.08));
         } else if (m_boardBackgroundMode == QLatin1String("wallpaper") && !m_wallpaperPath.isEmpty()) {
             QImageReader reader(m_wallpaperPath);
             reader.setAutoTransform(true);
@@ -142,9 +157,28 @@ void Canvas::paintBoardBackground()
                 background.setRenderHint(QPainter::SmoothPixmapTransform);
                 background.drawPixmap(QRect(topLeft, target), picture);
                 QColor tint = m_canvasBg;
-                tint.setAlpha(m_canvasBg.lightnessF() < 0.5 ? 75 : 35);
+                tint.setAlpha(dark ? 115 : 85);
                 background.fillRect(rect, tint);
+                QLinearGradient wash(rect.topLeft(), rect.bottomRight());
+                QColor highlight = accent;
+                highlight.setAlpha(dark ? 38 : 20);
+                QColor shade = m_canvasBg;
+                shade.setAlpha(dark ? 100 : 55);
+                wash.setColorAt(0.0, highlight);
+                wash.setColorAt(0.55, QColor(0, 0, 0, 0));
+                wash.setColorAt(1.0, shade);
+                background.fillRect(rect, wash);
             }
+        }
+        if (m_boardBackgroundMode != QLatin1String("solid")) {
+            QRadialGradient vignette(QPointF(rect.width() * 0.51, rect.height() * 0.48),
+                                     std::hypot(rect.width(), rect.height()) * 0.62);
+            vignette.setColorAt(0.0, QColor(0, 0, 0, 0));
+            vignette.setColorAt(0.55, QColor(0, 0, 0, 0));
+            QColor edge = dark ? QColor(0, 0, 0, 55) : mixed(m_canvasBg, Qt::black, 0.20);
+            if (!dark) edge.setAlpha(38);
+            vignette.setColorAt(1.0, edge);
+            background.fillRect(rect, vignette);
         }
     }
 

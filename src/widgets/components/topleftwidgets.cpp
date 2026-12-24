@@ -102,7 +102,7 @@ TopLeftWidgets::TopLeftWidgets(ActionManager *actionManager, QWidget *parent)
     auto solidBackground = boardMenu->addAction(i18n("Solid background"));
     auto gradientBackground = boardMenu->addAction(i18n("Soft gradient"));
     auto wallpaperBackground = boardMenu->addAction(i18n("Wallpaper"));
-    const QString backgroundMode = boardConfig.readEntry("BackgroundMode", QStringLiteral("solid"));
+    const QString backgroundMode = boardConfig.readEntry("BackgroundMode", QStringLiteral("gradient"));
     const QString wallpaperPath = boardConfig.readEntry("WallpaperPath", QString{});
     for (auto action : {solidBackground, gradientBackground, wallpaperBackground}) {
         action->setCheckable(true);

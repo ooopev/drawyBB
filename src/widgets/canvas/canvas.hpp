@@ -87,7 +87,7 @@ private:
     std::unique_ptr<QPixmap> m_overlay;
 
     QColor m_canvasBg{};
-    QString m_boardBackgroundMode{QStringLiteral("solid")};
+    QString m_boardBackgroundMode{QStringLiteral("gradient")};
     QString m_wallpaperPath;
     QPixmap m_backgroundCache;
     QColor m_overlayBg{};
