@@ -19,6 +19,8 @@ target_link_libraries(
     drawyconfig
 )
 
+target_include_directories(drawy PRIVATE ${PROJECT_SOURCE_DIR}/src/widgets)
+
 file(GLOB_RECURSE DRAWY_ICONS "${PROJECT_SOURCE_DIR}/src/icons/*-apps-drawy.png")
 set(appIcons)
 ecm_add_app_icon(appIcons ICONS "${DRAWY_ICONS}")

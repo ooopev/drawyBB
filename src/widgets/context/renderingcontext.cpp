@@ -11,6 +11,7 @@
 #include "applicationcontext.hpp"
 #include "canvas/canvas.hpp"
 #include "common/constants.hpp"
+#include "common/perftrace.hpp"
 #include "common/renderitems.hpp"
 #include "coordinatetransformer.hpp"
 #include "data-structures/cachegrid.hpp"
@@ -20,6 +21,7 @@
 #include "spatialcontext.hpp"
 
 #include "drawy_debug.h"
+#include "drawy_perf_debug.h"
 
 RenderingContext::RenderingContext(ApplicationContext *context)
     : QObject{context}
@@ -33,12 +35,21 @@ RenderingContext::RenderingContext(ApplicationContext *context)
 
     connect(m_canvas, &Canvas::resizeEventCalled, this, &RenderingContext::canvasResized);
     connect(&m_frameTimer, &QChronoTimer::timeout, m_canvas, [&]() {
+        const bool trace = PerfTrace::enabled();
+        const qint64 started = trace ? PerfTrace::nowNs() : 0;
+        const qint64 waitNs = trace && m_pendingSinceNs ? started - m_pendingSinceNs : 0;
+        const qint64 tickGapNs = trace && m_lastFrameTickNs ? started - m_lastFrameTickNs : 0;
+        m_pendingSinceNs = 0;
+        m_lastFrameTickNs = started;
+        const bool rendered = m_needsReRender;
+        const bool updated = m_needsUpdate;
         if (m_needsReRender) {
             Common::renderCanvas(m_applicationContext);
             m_needsReRender = false;
 
             Q_EMIT canvasRendered();
         }
+        const qint64 afterRender = trace ? PerfTrace::nowNs() : 0;
 
         if (m_needsUpdate) {
             if (m_updateRegion.width() == 0 || m_updateRegion.height() == 0) {
@@ -53,8 +64,26 @@ RenderingContext::RenderingContext(ApplicationContext *context)
 
             Q_EMIT canvasUpdated();
         }
+        const qint64 finished = trace ? PerfTrace::nowNs() : 0;
+        if (trace) {
+            const qint64 intervalNs = 1'000'000'000 / qMax(1, fps());
+            if (waitNs >= intervalNs + PerfTrace::thresholdNs()) {
+                qCWarning(DRAWY_PERF_LOG).nospace()
+                    << "stage=frame_wait wait_ms=" << PerfTrace::milliseconds(waitNs)
+                    << " interval_ms=" << PerfTrace::milliseconds(intervalNs)
+                    << " tick_gap_ms=" << PerfTrace::milliseconds(tickGapNs)
+                    << " render_pending=" << rendered << " update_pending=" << updated;
+            }
+            if (finished - started >= PerfTrace::thresholdNs()) {
+                qCWarning(DRAWY_PERF_LOG).nospace()
+                    << "stage=frame_dispatch total_ms=" << PerfTrace::milliseconds(finished - started)
+                    << " render_ms=" << PerfTrace::milliseconds(afterRender - started)
+                    << " update_ms=" << PerfTrace::milliseconds(finished - afterRender);
+            }
+        }
         if (!m_needsReRender && !m_needsUpdate) {
             m_frameTimer.stop();
+            m_lastFrameTickNs = 0;
         }
     });
 }
@@ -182,12 +211,14 @@ void RenderingContext::canvasResized()
 
 void RenderingContext::markForRender()
 {
+    notePendingWork();
     m_needsReRender = true;
     startFrameTimer();
 }
 
 void RenderingContext::markForUpdate()
 {
+    notePendingWork();
     m_needsUpdate = true;
     m_updateRegion = {};
     startFrameTimer();
@@ -196,6 +227,7 @@ void RenderingContext::markForUpdate()
 void RenderingContext::markForUpdate(const QRect &region)
 {
     if (region.isEmpty()) return;
+    notePendingWork();
     if (!m_needsUpdate) {
         m_updateRegion = region;
     } else if (!m_updateRegion.isEmpty()) {
@@ -203,6 +235,13 @@ void RenderingContext::markForUpdate(const QRect &region)
     }
     m_needsUpdate = true;
     startFrameTimer();
+}
+
+void RenderingContext::notePendingWork()
+{
+    if (PerfTrace::enabled() && m_pendingSinceNs == 0) {
+        m_pendingSinceNs = PerfTrace::nowNs();
+    }
 }
 
 void RenderingContext::startFrameTimer()

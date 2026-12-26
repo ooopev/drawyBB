@@ -73,6 +73,7 @@ target_sources(
         context/coordinatetransformer.hpp
         context/renderingcontext.cpp
         context/renderingcontext.hpp
+        common/perftrace.hpp
         context/selectioncontext.cpp
         context/selectioncontext.hpp
         context/spatialcontext.cpp
@@ -346,6 +347,10 @@ endif()
 
 ecm_qt_declare_logging_category(libdrawywidgets HEADER drawy_debug.h IDENTIFIER DRAWY_LOG
     CATEGORY_NAME org.kde.drawy DESCRIPTION "drawy" EXPORT DRAWY
+)
+
+ecm_qt_declare_logging_category(libdrawywidgets HEADER drawy_perf_debug.h IDENTIFIER DRAWY_PERF_LOG
+    CATEGORY_NAME org.kde.drawy.performance DESCRIPTION "drawy (performance diagnostics)" EXPORT DRAWY
 )
 
 ecm_qt_declare_logging_category(libdrawywidgets HEADER drawy_command_debug.h IDENTIFIER DRAWY_COMMAND_LOG

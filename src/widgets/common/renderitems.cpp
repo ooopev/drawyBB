@@ -18,9 +18,13 @@
 #include "data-structures/cachegrid.hpp"
 #include "data-structures/quadtree.hpp"
 #include "item/itemcache/itemcache.hpp"
+#include "common/perftrace.hpp"
+#include "drawy_perf_debug.h"
 
 void Common::renderCanvas(ApplicationContext *context)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     auto &spatial{*context->spatialContext()};
     auto &rendering{*context->renderingContext()};
     auto &transformer{spatial.coordinateTransformer()};
@@ -36,6 +40,7 @@ void Common::renderCanvas(ApplicationContext *context)
     const QRectF gridViewport{gridOffset, transformer.viewToGrid(canvas->dimensions())};
 
     const auto visibleCells{rendering.cacheGrid().queryCells(transformer.round(gridViewport))};
+    const qint64 afterCells = trace ? PerfTrace::nowNs() : 0;
 
     // Query the quadtree for all dirty cells in one batch.
     QList<std::shared_ptr<CacheCell>> dirtyCells;
@@ -47,6 +52,7 @@ void Common::renderCanvas(ApplicationContext *context)
         }
     }
     const auto dirtyCellItems{spatial.quadtree().queryItemsPerRect(dirtyCellRects)};
+    const qint64 afterQuery = trace ? PerfTrace::nowNs() : 0;
 
     QList<std::shared_ptr<CacheCell>> cellsToCompose;
     QRegion damage;
@@ -97,6 +103,7 @@ void Common::renderCanvas(ApplicationContext *context)
             }
         }
     }
+    const qint64 afterRaster = trace ? PerfTrace::nowNs() : 0;
 
     if (fullComposition) {
         canvas->paintBoardBackground();
@@ -105,6 +112,7 @@ void Common::renderCanvas(ApplicationContext *context)
         canvas->paintBoardBackground(damage);
         canvas->paintBoardGrid(offsetPos, zoom, damage);
     }
+    const qint64 afterBackground = trace ? PerfTrace::nowNs() : 0;
 
     if (!cellsToCompose.empty()) {
         canvas->paintCanvas([&](QPainter &painter) {
@@ -114,7 +122,26 @@ void Common::renderCanvas(ApplicationContext *context)
             }
         });
     }
+    const qint64 afterCompose = trace ? PerfTrace::nowNs() : 0;
 
     selection->renderHandles();
     rendering.compositionCompleted(offsetPos, zoom, canvas->dimensions(), handlesVisible);
+    if (trace) {
+        const qint64 finished = PerfTrace::nowNs();
+        if (finished - started >= PerfTrace::thresholdNs()) {
+            qsizetype itemVisits = 0;
+            for (const auto &items : dirtyCellItems) itemVisits += items.size();
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=render total_ms=" << PerfTrace::milliseconds(finished - started)
+                << " cells_ms=" << PerfTrace::milliseconds(afterCells - started)
+                << " query_ms=" << PerfTrace::milliseconds(afterQuery - afterCells)
+                << " raster_ms=" << PerfTrace::milliseconds(afterRaster - afterQuery)
+                << " background_ms=" << PerfTrace::milliseconds(afterBackground - afterRaster)
+                << " compose_ms=" << PerfTrace::milliseconds(afterCompose - afterBackground)
+                << " handles_ms=" << PerfTrace::milliseconds(finished - afterCompose)
+                << " visible_cells=" << visibleCells.size() << " dirty_cells=" << dirtyCells.size()
+                << " item_visits=" << itemVisits << " composed_cells=" << cellsToCompose.size()
+                << " full=" << fullComposition << " zoom=" << zoom;
+        }
+    }
 }

@@ -11,6 +11,7 @@
 #include <KLocalizedString>
 #include <KStyleManager>
 #include <QTimer>
+#include <QMessageLogger>
 
 #include <memory>
 
@@ -18,6 +19,7 @@
 #include "context/aboutdata.hpp"
 #include "drawycommandlineparser.hpp"
 #include "window/window.hpp"
+#include "common/perftrace.hpp"
 
 // signal handler for SIGINT & SIGTERM
 #ifdef Q_OS_UNIX
@@ -31,10 +33,34 @@
 #endif
 
 using namespace Qt::Literals::StringLiterals;
+
+class LagTracingApplication : public QApplication
+{
+public:
+    using QApplication::QApplication;
+
+    bool notify(QObject *receiver, QEvent *event) override
+    {
+        if (!PerfTrace::enabled()) return QApplication::notify(receiver, event);
+
+        const qint64 started = PerfTrace::nowNs();
+        const QEvent::Type type = event->type();
+        const char *receiverClass = receiver ? receiver->metaObject()->className() : "null";
+        const bool handled = QApplication::notify(receiver, event);
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            QMessageLogger(__FILE__, __LINE__, Q_FUNC_INFO, "org.kde.drawy.performance").warning().nospace()
+                << "stage=qt_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " event_type=" << int(type) << " receiver=" << receiverClass;
+        }
+        return handled;
+    }
+};
+
 int main(int argc, char *argv[])
 {
     KIconTheme::initTheme();
-    QApplication a{argc, argv};
+    LagTracingApplication a{argc, argv};
     // Local prefix installs keep Drawy form plugins beside the executable's
     // prefix, outside Qt's system plugin directories.
     const QDir localPlugins(QDir(a.applicationDirPath()).filePath(u"../lib/plugins"_s));

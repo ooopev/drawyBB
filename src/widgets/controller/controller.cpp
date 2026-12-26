@@ -12,6 +12,7 @@
 #include "command/commandhistory.hpp"
 #include "command/insertitemcommand.hpp"
 #include "common/constants.hpp"
+#include "common/perftrace.hpp"
 #include "components/toolbar.hpp"
 #include "context/applicationcontext.hpp"
 #include "context/coordinatetransformer.hpp"
@@ -21,6 +22,7 @@
 #include "context/uicontext.hpp"
 #include "data-structures/cachegrid.hpp"
 #include "drawy_debug.h"
+#include "drawy_perf_debug.h"
 #include "event/event.hpp"
 #include "item/item.hpp"
 #include "item/itemcache/itemcache.hpp"
@@ -128,6 +130,8 @@ void Controller::mouseTripleClick(QMouseEvent *event)
 
 void Controller::mouseMoved(QMouseEvent *event)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     m_mouseMoved = true;
 
     auto contextEvent{m_context->uiContext()->appEvent()};
@@ -140,10 +144,19 @@ void Controller::mouseMoved(QMouseEvent *event)
 
     if (m_movingWithMiddleClick) {
         toolBar->tool(Tool::Type::Move).mouseMoved(m_context);
-        return;
+    } else {
+        toolBar->curTool().mouseMoved(m_context);
     }
 
-    toolBar->curTool().mouseMoved(m_context);
+    if (trace) {
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=tool_move total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " tool=" << int(m_movingWithMiddleClick ? Tool::Type::Move : toolBar->curTool().type())
+                << " middle_pan=" << m_movingWithMiddleClick;
+        }
+    }
 }
 
 void Controller::mouseReleased(QMouseEvent *event)

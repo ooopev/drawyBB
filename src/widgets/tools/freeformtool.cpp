@@ -9,6 +9,8 @@
 #include "command/commandhistory.hpp"
 #include "command/insertitemcommand.hpp"
 #include "common/renderitems.hpp"
+#include "common/perftrace.hpp"
+#include "drawy_perf_debug.h"
 #include "context/applicationcontext.hpp"
 #include "context/coordinatetransformer.hpp"
 #include "context/renderingcontext.hpp"
@@ -61,6 +63,8 @@ void FreeformTool::mousePressed(ApplicationContext *context)
 void FreeformTool::mouseMoved(ApplicationContext *context)
 {
     if (m_isDrawing) {
+        const bool trace = PerfTrace::enabled();
+        const qint64 started = trace ? PerfTrace::nowNs() : 0;
         auto spatialContext{context->spatialContext()};
         auto renderingContext{context->renderingContext()};
         auto uiContext{context->uiContext()};
@@ -77,6 +81,7 @@ void FreeformTool::mouseMoved(ApplicationContext *context)
 
         const qreal zoom{renderingContext->zoomFactor()};
         m_currentItem->addPoint(transformer.viewToWorld(curPoint), uiContext->appEvent()->pressure());
+        const qint64 afterPoint = trace ? PerfTrace::nowNs() : 0;
 
         const QRectF worldBounds = m_currentItem->bufferBounds();
         const QRect bufferRect = QRectF((worldBounds.topLeft() - spatialContext->offsetPos()) * zoom,
@@ -84,27 +89,45 @@ void FreeformTool::mouseMoved(ApplicationContext *context)
                                      .toAlignedRect()
                                      .adjusted(-2, -2, 2, 2);
         const QRect dirtyRect = (m_lastBufferRect | bufferRect).intersected(QRect(QPoint{}, renderingContext->canvas()->dimensions()));
+        const qint64 afterBounds = trace ? PerfTrace::nowNs() : 0;
+        const bool bufferFull = m_currentItem->isBufferFull();
 
-        if (m_currentItem->isBufferFull()) {
+        if (bufferFull) {
             QPainter cachePainter{&m_currentCache};
             cachePainter.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
             cachePainter.scale(zoom, zoom);
             m_currentItem->drawBuffer(cachePainter, spatialContext->offsetPos());
         }
+        const qint64 afterCache = trace ? PerfTrace::nowNs() : 0;
 
         renderingContext->canvas()->paintOverlayRegion(dirtyRect, [&](QPainter &painter) {
             painter.drawPixmap(dirtyRect.topLeft(), m_currentCache, dirtyRect);
-            if (!m_currentItem->isBufferFull()) {
+            if (!bufferFull) {
                 painter.scale(zoom, zoom);
                 m_currentItem->drawBuffer(painter, spatialContext->offsetPos());
             }
         });
+        const qint64 afterOverlay = trace ? PerfTrace::nowNs() : 0;
 
         m_lastPoint = curPoint;
         m_lastBufferRect = bufferRect;
         renderingContext->markForUpdate(QRectF(dirtyRect.topLeft() / renderingContext->canvas()->scale(),
                                                QSizeF(dirtyRect.size()) / renderingContext->canvas()->scale())
                                             .toAlignedRect());
+        if (trace) {
+            const qint64 finished = PerfTrace::nowNs();
+            if (finished - started >= PerfTrace::thresholdNs()) {
+                qCWarning(DRAWY_PERF_LOG).nospace()
+                    << "stage=freeform_move total_ms=" << PerfTrace::milliseconds(finished - started)
+                    << " points_ms=" << PerfTrace::milliseconds(afterPoint - started)
+                    << " bounds_ms=" << PerfTrace::milliseconds(afterBounds - afterPoint)
+                    << " cache_ms=" << PerfTrace::milliseconds(afterCache - afterBounds)
+                    << " overlay_ms=" << PerfTrace::milliseconds(afterOverlay - afterCache)
+                    << " schedule_ms=" << PerfTrace::milliseconds(finished - afterOverlay)
+                    << " dirty_pixels=" << qint64(dirtyRect.width()) * dirtyRect.height()
+                    << " buffer_full=" << bufferFull << " zoom=" << zoom;
+            }
+        }
     }
 }
 

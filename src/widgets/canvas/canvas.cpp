@@ -4,6 +4,8 @@
 
 #include "canvas.hpp"
 #include "common/boardappearance.hpp"
+#include "common/perftrace.hpp"
+#include "drawy_perf_debug.h"
 
 #include <QResizeEvent>
 #include <QPaintEvent>
@@ -297,6 +299,8 @@ QSize Canvas::dimensions() const
 // PROTECTED
 void Canvas::paintEvent(QPaintEvent *event)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     QPainter painter{this};
     painter.scale(1.0 / m_scale, 1.0 / m_scale);
 
@@ -325,6 +329,15 @@ void Canvas::paintEvent(QPaintEvent *event)
         painter.drawEllipse(m_drawingCursorPos, glowRadius, glowRadius);
         painter.setBrush(QColor(255, 255, 255, 245));
         painter.drawEllipse(m_drawingCursorPos, 2.0, 2.0);
+    }
+    if (trace) {
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=paint_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " dirty_rect=" << event->rect() << " region_rects=" << event->region().rectCount()
+                << " canvas_size=" << dimensions() << " cursor=" << m_drawingCursorVisible;
+        }
     }
 }
 
@@ -356,9 +369,19 @@ void Canvas::mousePressEvent(QMouseEvent *event)
 
 void Canvas::mouseMoveEvent(QMouseEvent *event)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     updateDrawingCursor(event->position());
     Q_EMIT mouseMoved(event);
     QWidget::mouseMoveEvent(event);
+    if (trace) {
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=mouse_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " source=" << int(event->source()) << " buttons=" << int(event->buttons());
+        }
+    }
 }
 
 void Canvas::mouseReleaseEvent(QMouseEvent *event)
@@ -398,14 +421,34 @@ QVariant Canvas::inputMethodQuery(const Qt::InputMethodQuery query) const
 
 void Canvas::tabletEvent(QTabletEvent *event)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     Q_EMIT tablet(event);
     QWidget::tabletEvent(event);
+    if (trace) {
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=tablet_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " type=" << int(event->type()) << " pressure=" << event->pressure();
+        }
+    }
 }
 
 void Canvas::wheelEvent(QWheelEvent *event)
 {
+    const bool trace = PerfTrace::enabled();
+    const qint64 started = trace ? PerfTrace::nowNs() : 0;
     Q_EMIT wheel(event);
     QWidget::wheelEvent(event);
+    if (trace) {
+        const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (elapsed >= PerfTrace::thresholdNs()) {
+            qCWarning(DRAWY_PERF_LOG).nospace()
+                << "stage=wheel_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << " modifiers=" << int(event->modifiers());
+        }
+    }
 }
 
 void Canvas::leaveEvent(QEvent *event)

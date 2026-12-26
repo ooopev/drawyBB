@@ -51,6 +51,9 @@ Q_SIGNALS:
     void canvasUpdated();
 
 private:
+    void notePendingWork();
+    qint64 m_pendingSinceNs{0};
+    qint64 m_lastFrameTickNs{0};
     void canvasResized();
     void startFrameTimer();
     Canvas *m_canvas{nullptr};
