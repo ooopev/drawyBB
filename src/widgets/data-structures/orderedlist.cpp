@@ -25,13 +25,13 @@ void OrderedList::clear()
 
 bool OrderedList::hasItem(const ItemPtr &item) const
 {
-    if (!m_itemIterMap.contains(item)) {
-        return false;
-    }
-    if (!m_zIndex.contains(item)) {
-        return false;
-    }
-    return true;
+    // The three containers are always modified together, so one lookup is enough
+    return m_zIndex.find(item) != m_zIndex.end();
+}
+
+int &OrderedList::zReference(const ItemPtr &item)
+{
+    return m_zIndex.try_emplace(item, 0).first->second;
 }
 
 void OrderedList::insert(const ItemPtr &item)
@@ -43,36 +43,35 @@ void OrderedList::insert(const ItemPtr &item)
 
     int zItemIndex{0};
     if (!m_itemList.empty()) {
-        zItemIndex = m_zIndex[m_itemList.back()] + 1;
+        zItemIndex = m_zIndex.find(m_itemList.back())->second + 1;
     }
 
     qCDebug(DRAWY_LOG) << "Inserting item with index: " << zItemIndex;
-    m_zIndex[item] = zItemIndex;
+    m_zIndex.emplace(item, zItemIndex);
     m_itemList.push_back(item);
-    m_itemIterMap[item] = std::prev(m_itemList.end());
+    m_itemIterMap.emplace(item, std::prev(m_itemList.end()));
 }
 
 void OrderedList::remove(const ItemPtr &item)
 {
     // item already deleted
-    if (!hasItem(item)) {
+    const auto iteratorEntry{m_itemIterMap.find(item)};
+    if (iteratorEntry == m_itemIterMap.end()) {
         return;
     }
 
     qCDebug(DRAWY_LOG) << "Erasing item from list";
-    m_itemList.erase(m_itemIterMap[item]);
-    m_itemIterMap.erase(item);
+    m_itemList.erase(iteratorEntry->second);
+    m_itemIterMap.erase(iteratorEntry);
     m_zIndex.erase(item);
 }
 
 void OrderedList::bringForward(const ItemPtr &item)
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return;
     }
-
-    auto iterator = m_itemIterMap[item];
 
     // if this is the last element, no need to bring it to the front
     if (iterator == std::prev(m_itemList.end())) {
@@ -80,22 +79,20 @@ void OrderedList::bringForward(const ItemPtr &item)
     }
 
     // swap with next
-    auto nextIterator = std::next(iterator);
+    const auto nextIterator{std::next(iterator)};
     m_itemList.splice(iterator, m_itemList, nextIterator);
 
-    const int val = m_zIndex[item];
-    m_zIndex[item] = m_zIndex[*nextIterator];
-    m_zIndex[*nextIterator] = val;
+    int &itemZ{zReference(item)};
+    int &nextZ{zReference(*nextIterator)};
+    std::swap(itemZ, nextZ);
 }
 
 void OrderedList::sendBackward(const ItemPtr &item)
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return;
     }
-
-    auto iterator = m_itemIterMap[item];
 
     // if this is the first element, no need to send it to the back
     if (iterator == m_itemList.begin()) {
@@ -103,72 +100,65 @@ void OrderedList::sendBackward(const ItemPtr &item)
     }
 
     // swap with previous
-    auto prevIterator = std::prev(iterator);
+    const auto prevIterator{std::prev(iterator)};
     m_itemList.splice(prevIterator, m_itemList, iterator);
 
-    const int val = m_zIndex[item];
-    m_zIndex[item] = m_zIndex[*prevIterator];
-    m_zIndex[*prevIterator] = val;
+    int &itemZ{zReference(item)};
+    int &prevZ{zReference(*prevIterator)};
+    std::swap(itemZ, prevZ);
 }
 
 void OrderedList::sendToBack(const ItemPtr &item)
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end() || iterator == m_itemList.begin()) {
         return;
     }
 
-    auto iterator = m_itemIterMap[item];
-    if (iterator == m_itemList.begin()) {
-        return;
-    }
-
-    auto firstIterator = m_itemList.begin();
-    m_itemList.splice(firstIterator, m_itemList, iterator);
-    m_zIndex[item] = m_zIndex[*firstIterator] - 1;
+    const auto firstIterator{m_itemList.cbegin()};
+    m_itemList.splice(m_itemList.cbegin(), m_itemList, iterator);
+    zReference(item) = zReference(*firstIterator) - 1;
 }
 
 void OrderedList::bringToFront(const ItemPtr &item)
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return;
     }
 
-    auto iterator = m_itemIterMap[item];
-    if (iterator == std::prev(m_itemList.end())) {
+    const auto lastIterator{std::prev(m_itemList.end())};
+    if (iterator == lastIterator) {
         return;
     }
 
-    auto lastIterator = std::prev(m_itemList.end());
     m_itemList.splice(m_itemList.end(), m_itemList, iterator);
-    m_zIndex[item] = m_zIndex[*lastIterator] + 1;
+    zReference(item) = zReference(*lastIterator) + 1;
 }
 
 int OrderedList::zIndex(const ItemPtr &item) const
 {
-    if (!hasItem(item)) {
+    const auto entry{m_zIndex.find(item)};
+    if (entry == m_zIndex.end()) {
         qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
         return -1;
     }
-    return m_zIndex.at(item);
+    return entry->second;
 }
 
 OrderedList::Position OrderedList::position(const ItemPtr &item) const
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return {};
     }
-
-    const auto iterator = m_itemIterMap.at(item);
 
     Position position;
     if (iterator != m_itemList.begin()) {
         position.previousItem = *std::prev(iterator);
     }
 
-    const auto nextIterator = std::next(iterator);
+    const auto nextIterator{std::next(iterator)};
     if (nextIterator != m_itemList.end()) {
         position.nextItem = *nextIterator;
     }
@@ -178,20 +168,21 @@ OrderedList::Position OrderedList::position(const ItemPtr &item) const
 
 void OrderedList::restorePosition(const ItemPtr &item, const Position &position)
 {
-    if (!hasItem(item)) {
-        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return;
     }
 
-    const auto iterator = m_itemIterMap[item];
-    auto targetIterator = m_itemList.end();
+    Iterator targetIterator{m_itemList.cend()};
+    const auto &previousItem{position.previousItem};
+    const auto &nextItem{position.nextItem};
 
-    if (position.previousItem && position.previousItem != item && hasItem(position.previousItem)) {
-        targetIterator = std::next(m_itemIterMap[position.previousItem]);
-    } else if (position.nextItem && position.nextItem != item && hasItem(position.nextItem)) {
-        targetIterator = m_itemIterMap[position.nextItem];
-    } else if (!position.previousItem) {
-        targetIterator = m_itemList.begin();
+    if (previousItem && previousItem != item && hasItem(previousItem)) {
+        targetIterator = std::next(m_itemIterMap.find(previousItem)->second);
+    } else if (nextItem && nextItem != item && hasItem(nextItem)) {
+        targetIterator = m_itemIterMap.find(nextItem)->second;
+    } else if (!previousItem) {
+        targetIterator = m_itemList.cbegin();
     } else {
         qCWarning(DRAWY_LOG) << "Unable to restore item position using "
                                 "previous/next anchors, falling back to list end";
@@ -230,50 +221,53 @@ void OrderedList::normalizeZIndexes()
 {
     int index = 0;
     for (const auto &currentItem : m_itemList) {
-        m_zIndex[currentItem] = index;
+        zReference(currentItem) = index;
         index += normalizeZIndexStep;
     }
 }
 
 void OrderedList::updateZIndexFromNeighbors(const ItemPtr &item)
 {
-    if (!hasItem(item)) {
+    const auto iterator{iteratorOf(item)};
+    if (iterator == m_itemList.end()) {
         return;
     }
 
-    const auto iterator = m_itemIterMap[item];
     const bool hasPrevious = iterator != m_itemList.begin();
-    const auto nextIterator = std::next(iterator);
+    const auto nextIterator{std::next(iterator)};
     const bool hasNext = nextIterator != m_itemList.end();
 
     if (!hasPrevious && !hasNext) {
-        m_zIndex[item] = 0;
+        zReference(item) = 0;
         return;
     }
 
     if (!hasPrevious) {
-        m_zIndex[item] = m_zIndex[*nextIterator] - 1;
+        zReference(item) = zReference(*nextIterator) - 1;
         return;
     }
 
-    const auto previousIterator = std::prev(iterator);
+    const auto previousIterator{std::prev(iterator)};
     if (!hasNext) {
-        m_zIndex[item] = m_zIndex[*previousIterator] + 1;
+        zReference(item) = zReference(*previousIterator) + 1;
         return;
     }
 
-    const int previousZIndex = m_zIndex[*previousIterator];
-    const int nextZIndex = m_zIndex[*nextIterator];
-
-    if (nextZIndex - previousZIndex <= 1) {
+    if (zReference(*nextIterator) - zReference(*previousIterator) <= 1) {
         normalizeZIndexes();
     }
 
-    const auto normalizedIterator = m_itemIterMap[item];
-    const auto normalizedPreviousIterator = std::prev(normalizedIterator);
-    const auto normalizedNextIterator = std::next(normalizedIterator);
+    const int previousZIndex{zReference(*std::prev(iterator))};
+    const int nextZIndex{zReference(*std::next(iterator))};
+    zReference(item) = previousZIndex + (nextZIndex - previousZIndex) / 2;
+}
 
-    const int normalizedPreviousZ = m_zIndex[*normalizedPreviousIterator];
-    const int normalizedNextZ = m_zIndex[*normalizedNextIterator];
-    m_zIndex[item] = normalizedPreviousZ + (normalizedNextZ - normalizedPreviousZ) / 2;
+OrderedList::Iterator OrderedList::iteratorOf(const ItemPtr &item) const
+{
+    const auto entry{m_itemIterMap.find(item)};
+    if (entry == m_itemIterMap.end()) {
+        qCWarning(DRAWY_LOG) << "Item was not found in the iterator map";
+        return m_itemList.end();
+    }
+    return entry->second;
 }

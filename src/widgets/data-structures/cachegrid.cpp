@@ -181,7 +181,8 @@ void CacheGrid::markDirty(const QRect &rect)
 std::shared_ptr<CacheCell> CacheGrid::cell(const QPoint &point)
 {
     std::shared_ptr<CacheCell> cur{};
-    if (!m_grid.contains(point) || !m_grid[point]) {
+    const auto existing{m_grid.constFind(point)};
+    if (existing == m_grid.constEnd() || !existing.value()) {
         std::shared_ptr<CacheCell> reusable;
         if (m_curSize == m_maxSize) {
             // deleting least recently used cell
@@ -205,10 +206,10 @@ std::shared_ptr<CacheCell> CacheGrid::cell(const QPoint &point)
         } else {
             cur = std::make_shared<CacheCell>(point, m_cellSize, m_origin);
         }
-        m_grid[point] = cur;
+        m_grid.insert(point, cur);
         m_curSize++;
     } else {
-        cur = m_grid[point];
+        cur = existing.value();
         if (auto prev = cur->prevCell.lock()) {
             prev->nextCell = cur->nextCell;
         }

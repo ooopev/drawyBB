@@ -47,6 +47,7 @@ void FreeformTool::mousePressed(ApplicationContext *context)
         m_currentItem->setProperty(Property::Type::StrokeStyle, uiContext->propertyManager()->value(Property::Type::StrokeStyle));
 
         m_lastPoint = uiContext->appEvent()->pos();
+        m_lastBufferRect = {};
         m_itemList.clear();
 
         m_currentItem->addPoint(transformer.viewToWorld(m_lastPoint), uiContext->appEvent()->pressure());
@@ -77,23 +78,33 @@ void FreeformTool::mouseMoved(ApplicationContext *context)
         const qreal zoom{renderingContext->zoomFactor()};
         m_currentItem->addPoint(transformer.viewToWorld(curPoint), uiContext->appEvent()->pressure());
 
+        const QRectF worldBounds = m_currentItem->bufferBounds();
+        const QRect bufferRect = QRectF((worldBounds.topLeft() - spatialContext->offsetPos()) * zoom,
+                                        worldBounds.size() * zoom)
+                                     .toAlignedRect()
+                                     .adjusted(-2, -2, 2, 2);
+        const QRect dirtyRect = (m_lastBufferRect | bufferRect).intersected(QRect(QPoint{}, renderingContext->canvas()->dimensions()));
+
         if (m_currentItem->isBufferFull()) {
             QPainter cachePainter{&m_currentCache};
             cachePainter.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
             cachePainter.scale(zoom, zoom);
             m_currentItem->drawBuffer(cachePainter, spatialContext->offsetPos());
-        } else {
-            // clear the overlay and draw the cached pixmap and the latest buffer
-            renderingContext->canvas()->setOverlayBg(renderingContext->canvas()->overlayBg());
-            renderingContext->canvas()->paintOverlay([&](QPainter &painter) -> void {
-                painter.drawPixmap(QPointF{0, 0}, m_currentCache);
-                painter.scale(zoom, zoom);
-                m_currentItem->drawBuffer(painter, spatialContext->offsetPos());
-            });
         }
 
+        renderingContext->canvas()->paintOverlayRegion(dirtyRect, [&](QPainter &painter) {
+            painter.drawPixmap(dirtyRect.topLeft(), m_currentCache, dirtyRect);
+            if (!m_currentItem->isBufferFull()) {
+                painter.scale(zoom, zoom);
+                m_currentItem->drawBuffer(painter, spatialContext->offsetPos());
+            }
+        });
+
         m_lastPoint = curPoint;
-        renderingContext->markForUpdate();
+        m_lastBufferRect = bufferRect;
+        renderingContext->markForUpdate(QRectF(dirtyRect.topLeft() / renderingContext->canvas()->scale(),
+                                               QSizeF(dirtyRect.size()) / renderingContext->canvas()->scale())
+                                            .toAlignedRect());
     }
 }
 
@@ -113,6 +124,7 @@ void FreeformTool::mouseReleased(ApplicationContext *context)
 
         m_currentItem.reset();
         m_currentCache = QPixmap{};
+        m_lastBufferRect = {};
 
         m_isDrawing = false;
         renderingContext->markForRender();

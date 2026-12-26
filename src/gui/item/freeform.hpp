@@ -22,6 +22,7 @@ public:
 
     [[nodiscard]] qsizetype size() const;
     [[nodiscard]] bool isBufferFull() const;
+    [[nodiscard]] QRectF bufferBounds() const;
     [[nodiscard]] Item::FormType formType() const override;
     [[nodiscard]] bool intersects(const QRectF &rect) override;
     [[nodiscard]] bool needsCaching() const override;

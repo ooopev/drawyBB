@@ -47,10 +47,17 @@ public:
     [[nodiscard]] bool canMoveForwards(const ItemPtr &item) const;
 
 private:
+    using Iterator = std::list<ItemPtr>::const_iterator;
+
     void normalizeZIndexes();
     void updateZIndexFromNeighbors(const ItemPtr &item);
 
-    std::unordered_map<ItemPtr, std::list<ItemPtr>::iterator> m_itemIterMap;
+    // Returns the list position of the item, or the end of the list
+    [[nodiscard]] Iterator iteratorOf(const ItemPtr &item) const;
+    // z-index of the item, creating a default entry like operator[] would
+    [[nodiscard]] int &zReference(const ItemPtr &item);
+
+    std::unordered_map<ItemPtr, Iterator> m_itemIterMap;
     std::list<ItemPtr> m_itemList;
     std::unordered_map<ItemPtr, int> m_zIndex;
 };

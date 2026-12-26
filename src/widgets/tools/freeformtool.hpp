@@ -29,4 +29,5 @@ protected:
 
     QPixmap m_currentCache;
     QPointF m_lastPoint;
+    QRect m_lastBufferRect;
 };

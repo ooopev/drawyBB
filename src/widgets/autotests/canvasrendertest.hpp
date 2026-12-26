@@ -12,4 +12,5 @@ class CanvasRenderTest : public QObject
 private Q_SLOTS:
     void partialBackgroundMatchesFullBackground();
     void emptyBoardDoesNotAllocateCellPixmaps();
+    void partialOverlayPreservesPixelsOutsideDamage();
 };

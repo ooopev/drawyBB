@@ -254,6 +254,21 @@ void Canvas::paintOverlay(const std::function<void(QPainter &)> &paintFunc)
     m_isOverlayDirty = true;
 }
 
+void Canvas::paintOverlayRegion(const QRect &region, const std::function<void(QPainter &)> &paintFunc)
+{
+    const QRect clipped = region.intersected(m_overlay->rect());
+    if (clipped.isEmpty()) return;
+
+    QPainter painter{m_overlay.get()};
+    painter.setClipRect(clipped);
+    painter.setCompositionMode(QPainter::CompositionMode_Source);
+    painter.fillRect(clipped, m_overlayBg);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    painter.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
+    paintFunc(painter);
+    m_isOverlayDirty = true;
+}
+
 qreal Canvas::scale() const
 {
     return m_scale;

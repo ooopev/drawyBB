@@ -176,6 +176,11 @@ void LineItem::setEndWithShift(QPointF end)
 
 bool LineItem::intersects(const QRectF &rect)
 {
+    // Stroking the curve is expensive, reject on the bounding box first
+    if (!boundingBox().intersects(rect)) {
+        return false;
+    }
+
     QPainterPathStroker stroker;
     stroker.setWidth(qMax(4, property(Property::Type::StrokeWidth).value<int>()));
     return m_transform.map(stroker.createStroke(curvePath())).intersects(rect);

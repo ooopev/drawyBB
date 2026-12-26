@@ -5,6 +5,7 @@
 #include "quadtree.hpp"
 
 #include "drawy_debug.h"
+#include <algorithm>
 #include <cstdlib>
 #include <utility>
 
@@ -49,18 +50,19 @@ void QuadTree::subdivide()
     m_bottomLeft = std::make_unique<QuadTree>(bottomLeftRect, m_capacity, m_orderedList);
 }
 
-void QuadTree::insertItem(const std::shared_ptr<Item> &item, bool updateOrder)
+void QuadTree::insertItem(const ItemPtr &item, bool updateOrder)
 {
-    expand(item->boundingBox().topLeft());
-    expand(item->boundingBox().topRight());
-    expand(item->boundingBox().bottomRight());
-    expand(item->boundingBox().bottomLeft());
-    insert(item, updateOrder);
+    // The transformed bounding box is not free to compute, so do it once
+    const QRectF itemBox{item->boundingBox()};
+    expand(itemBox.topLeft());
+    expand(itemBox.topRight());
+    expand(itemBox.bottomRight());
+    expand(itemBox.bottomLeft());
+    insert(item, itemBox, updateOrder);
 }
 
-bool QuadTree::insert(const std::shared_ptr<Item> &item, bool updateOrder)
+bool QuadTree::insert(const ItemPtr &item, const QRectF &itemBox, bool updateOrder)
 {
-    const QRectF itemBox = item->boundingBox();
     if (!m_boundingBox.intersects(itemBox)) {
         return false;
     }
@@ -84,7 +86,7 @@ bool QuadTree::insert(const std::shared_ptr<Item> &item, bool updateOrder)
     // long stroke can be duplicated into many descendants.
     for (QuadTree *child : {m_topLeft.get(), m_topRight.get(), m_bottomRight.get(), m_bottomLeft.get()}) {
         if (child->m_boundingBox.contains(itemBox)) {
-            return child->insert(item, updateOrder);
+            return child->insert(item, itemBox, updateOrder);
         }
     }
 
@@ -95,9 +97,14 @@ bool QuadTree::insert(const std::shared_ptr<Item> &item, bool updateOrder)
     return true;
 }
 
-void QuadTree::deleteItem(const std::shared_ptr<Item> &item, bool updateOrder)
+void QuadTree::deleteItem(const ItemPtr &item, bool updateOrder)
 {
-    if (!m_boundingBox.intersects(item->boundingBox())) {
+    deleteFromNode(item, item->boundingBox(), updateOrder);
+}
+
+void QuadTree::deleteFromNode(const ItemPtr &item, const QRectF &itemBox, bool updateOrder)
+{
+    if (!m_boundingBox.intersects(itemBox)) {
         return;
     }
 
@@ -114,10 +121,10 @@ void QuadTree::deleteItem(const std::shared_ptr<Item> &item, bool updateOrder)
 
     // If the node is subdivided, attempt to delete the item from children
     if (m_topLeft) {
-        m_topLeft->deleteItem(item, updateOrder);
-        m_topRight->deleteItem(item, updateOrder);
-        m_bottomLeft->deleteItem(item, updateOrder);
-        m_bottomRight->deleteItem(item, updateOrder);
+        m_topLeft->deleteFromNode(item, itemBox, updateOrder);
+        m_topRight->deleteFromNode(item, itemBox, updateOrder);
+        m_bottomLeft->deleteFromNode(item, itemBox, updateOrder);
+        m_bottomRight->deleteFromNode(item, itemBox, updateOrder);
     }
 }
 
@@ -136,9 +143,7 @@ void QuadTree::clear()
 
 void QuadTree::reorder(QList<ItemPtr> &items) const
 {
-    std::sort(items.begin(), items.end(), [&](const auto &firstItem, const auto &secondItem) {
-        return m_orderedList->zIndex(firstItem) < m_orderedList->zIndex(secondItem);
-    });
+    sortByZOrder(items, *m_orderedList);
 }
 
 void QuadTree::deleteItems(const QRectF &boundingBox)
@@ -149,8 +154,9 @@ void QuadTree::deleteItems(const QRectF &boundingBox)
 
     for (int i = 0; i < m_items.size();) {
         if (boundingBox.intersects(m_items[i]->boundingBox())) {
-            m_items.erase(m_items.begin() + i);
+            // Remove the item before erasing it, otherwise the next item is taken
             m_orderedList->remove(m_items[i]);
+            m_items.erase(m_items.begin() + i);
         } else {
             i++;
         }
@@ -166,29 +172,117 @@ void QuadTree::deleteItems(const QRectF &boundingBox)
 
 QList<std::shared_ptr<Item>> QuadTree::getAllItems(bool excludeLocked) const
 {
-    auto uniqueItems{getAllUniqueItems(excludeLocked)};
-
-    auto uniqueItemList{QList<std::shared_ptr<Item>>{uniqueItems.begin(), uniqueItems.end()}};
-    reorder(uniqueItemList);
+    QList<ItemPtr> uniqueItemList;
+    QSet<ItemPtr> seen;
+    collectItems(excludeLocked, seen, uniqueItemList);
+    sortByZOrder(uniqueItemList, *m_orderedList);
 
     return uniqueItemList;
 }
 
-QSet<std::shared_ptr<Item>> QuadTree::getAllUniqueItems(bool excludeLocked) const
+void QuadTree::collectItems(bool excludeLocked, QSet<ItemPtr> &seen, QList<ItemPtr> &out) const
 {
-    QSet<std::shared_ptr<Item>> curItems;
-    for (const auto &item : m_items) {
-        if (!excludeLocked || !item->locked()) {
-            curItems.insert(item);
+    // An explicit stack walks the whole tree once, instead of merging a new
+    // set of every item at each level of the recursion.
+    QVarLengthArray<const QuadTree *, 64> stack{this};
+    while (!stack.isEmpty()) {
+        const QuadTree *node{stack.last()};
+        stack.removeLast();
+
+        for (const auto &item : std::as_const(node->m_items)) {
+            if ((excludeLocked && item->locked()) || seen.contains(item)) {
+                continue;
+            }
+            seen.insert(item);
+            out.append(item);
+        }
+
+        if (node->m_topLeft != nullptr) {
+            stack.append(node->m_topLeft.get());
+            stack.append(node->m_topRight.get());
+            stack.append(node->m_bottomRight.get());
+            stack.append(node->m_bottomLeft.get());
         }
     }
-    if (m_topLeft != nullptr) {
-        curItems += m_topLeft->getAllUniqueItems();
-        curItems += m_topRight->getAllUniqueItems();
-        curItems += m_bottomRight->getAllUniqueItems();
-        curItems += m_bottomLeft->getAllUniqueItems();
+}
+
+void QuadTree::sortByZOrder(QList<ItemPtr> &items, const OrderedList &orderedList)
+{
+    const qsizetype count{items.size()};
+    if (count < 2) {
+        return;
     }
-    return curItems;
+
+    // Every z lookup hashes the item pointer. Fetch each key once and sort
+    // integer pairs, rather than looking keys up for every comparison.
+    QVarLengthArray<int, 128> keys;
+    QVarLengthArray<int, 128> order;
+    keys.resize(count);
+    order.resize(count);
+    for (qsizetype pos = 0; pos < count; pos++) {
+        keys[pos] = orderedList.zIndex(items[pos]);
+        order[pos] = static_cast<int>(pos);
+    }
+
+    std::sort(order.begin(), order.end(), [&keys](int first, int second) {
+        return keys[first] < keys[second];
+    });
+
+    QList<ItemPtr> sorted;
+    sorted.reserve(count);
+    for (const int pos : std::as_const(order)) {
+        sorted.append(items[pos]);
+    }
+    items = std::move(sorted);
+}
+
+QList<QList<QuadTree::ItemPtr>> QuadTree::queryItemsPerRect(const QList<QRectF> &rects) const
+{
+    QList<QList<ItemPtr>> out;
+    out.resize(rects.size());
+    if (rects.isEmpty()) {
+        return out;
+    }
+
+    QVarLengthArray<int, 64> candidates;
+    candidates.resize(rects.size());
+    std::iota(candidates.begin(), candidates.end(), 0);
+    queryRects(rects, candidates, out);
+
+    for (auto &items : out) {
+        sortByZOrder(items, *m_orderedList);
+    }
+    return out;
+}
+
+void QuadTree::queryRects(const QList<QRectF> &rects, const QVarLengthArray<int, 64> &candidates, QList<QList<ItemPtr>> &out) const
+{
+    // Each node only sees the rectangles that can still reach it
+    QVarLengthArray<int, 64> hits;
+    for (const int index : std::as_const(candidates)) {
+        if (m_boundingBox.intersects(rects[index])) {
+            hits.append(index);
+        }
+    }
+    if (hits.isEmpty()) {
+        return;
+    }
+
+    for (const auto &item : std::as_const(m_items)) {
+        const QRectF itemBox{item->boundingBox()};
+        for (const int index : std::as_const(hits)) {
+            if (itemBox.intersects(rects[index])) {
+                out[index].append(item);
+            }
+        }
+    }
+
+    if (m_topLeft != nullptr) {
+        m_topLeft->queryRects(rects, hits, out);
+        m_topRight->queryRects(rects, hits, out);
+        m_bottomRight->queryRects(rects, hits, out);
+        m_bottomLeft->queryRects(rects, hits, out);
+    }
 }
 
 const QRectF &QuadTree::boundingBox() const

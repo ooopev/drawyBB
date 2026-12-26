@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 
@@ -25,9 +26,7 @@ QList<std::shared_ptr<Item>> QuadTree::queryItems(const Shape &shape, QueryCondi
     query(shape, condition, curItems);
 
     // sort based on z-index
-    std::sort(curItems.begin(), curItems.end(), [&](auto &firstItem, auto &secondItem) {
-        return m_orderedList->zIndex(firstItem) < m_orderedList->zIndex(secondItem);
-    });
+    sortByZOrder(curItems, *m_orderedList);
 
     return curItems;
 };

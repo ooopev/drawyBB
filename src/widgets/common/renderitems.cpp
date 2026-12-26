@@ -36,50 +36,64 @@ void Common::renderCanvas(ApplicationContext *context)
     const QRectF gridViewport{gridOffset, transformer.viewToGrid(canvas->dimensions())};
 
     const auto visibleCells{rendering.cacheGrid().queryCells(transformer.round(gridViewport))};
+
+    // Query the quadtree for all dirty cells in one batch.
+    QList<std::shared_ptr<CacheCell>> dirtyCells;
+    QList<QRectF> dirtyCellRects;
+    for (const auto &cell : std::as_const(visibleCells)) {
+        if (cell->dirty()) {
+            dirtyCells.append(cell);
+            dirtyCellRects.append(transformer.gridToWorld(cell->rect()));
+        }
+    }
+    const auto dirtyCellItems{spatial.quadtree().queryItemsPerRect(dirtyCellRects)};
+
     QList<std::shared_ptr<CacheCell>> cellsToCompose;
     QRegion damage;
 
-    for (const auto &cell : std::as_const(visibleCells)) {
-        const bool wasDirty = cell->dirty();
-        if (wasDirty) {
-            const auto intersectingItems{spatial.quadtree().queryItems(transformer.gridToWorld(cell->rect()), [](auto &, auto &) {
-                return true;
-            })};
-            cell->setHasContent(!intersectingItems.empty());
+    for (qsizetype cellIndex = 0; cellIndex < dirtyCells.size(); cellIndex++) {
+        const auto &cell{dirtyCells[cellIndex]};
+        const auto &intersectingItems{dirtyCellItems[cellIndex]};
+        cell->setHasContent(!intersectingItems.empty());
 
-            const QRectF cellRectF{cell->rect().toRectF()};
-            const QPointF topLeft{transformer.gridToWorld(cellRectF.topLeft())};
+        const QRectF cellRectF{cell->rect().toRectF()};
+        const QPointF topLeft{transformer.gridToWorld(cellRectF.topLeft())};
 
-            if (!intersectingItems.empty()) {
-                cell->pixmap().fill(Qt::transparent);
-                cell->paint([&](QPainter &painter) {
-                    for (const auto &item : std::as_const(intersectingItems)) {
-                        if (item->needsCaching()) {
-                            rendering.itemCache().drawCached(painter, item, transformer.gridToWorld(cellRectF), cellRectF.topLeft());
-                        } else {
-                            painter.save();
-                            painter.scale(zoom, zoom);
+        if (!intersectingItems.empty()) {
+            cell->pixmap().fill(Qt::transparent);
+            cell->paint([&](QPainter &painter) {
+                for (const auto &item : std::as_const(intersectingItems)) {
+                    if (item->needsCaching()) {
+                        rendering.itemCache().drawCached(painter, item, transformer.gridToWorld(cellRectF), cellRectF.topLeft());
+                    } else {
+                        painter.save();
+                        painter.scale(zoom, zoom);
 
-                            QTransform cellTransform;
-                            cellTransform.translate(topLeft.x(), topLeft.y());
-                            painter.setTransform(cellTransform.inverted(), true);
+                        QTransform cellTransform;
+                        cellTransform.translate(topLeft.x(), topLeft.y());
+                        painter.setTransform(cellTransform.inverted(), true);
 
-                            painter.setTransform(item->transformObj(), true);
-                            item->draw(painter, QPointF{0, 0});
-                            painter.restore();
-                        }
+                        painter.setTransform(item->transformObj(), true);
+                        item->draw(painter, QPointF{0, 0});
+                        painter.restore();
                     }
-                });
-            }
-            cell->setDirty(false);
+                }
+            });
         }
+        cell->setDirty(false);
 
-        if (fullComposition || wasDirty) {
+        if (!fullComposition && cell->hasContent()) {
+            cellsToCompose.append(cell);
+        }
+        if (!fullComposition) {
+            damage += transformer.round(transformer.gridToView(cell->rect())).intersected(QRect(QPoint{}, canvas->dimensions()));
+        }
+    }
+
+    if (fullComposition) {
+        for (const auto &cell : std::as_const(visibleCells)) {
             if (cell->hasContent()) {
                 cellsToCompose.append(cell);
-            }
-            if (!fullComposition) {
-                damage += transformer.round(transformer.gridToView(cell->rect())).intersected(QRect(QPoint{}, canvas->dimensions()));
             }
         }
     }

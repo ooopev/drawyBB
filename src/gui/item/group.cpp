@@ -70,8 +70,10 @@ void GroupItem::group(const QList<std::shared_ptr<Item>> &items)
 
 bool GroupItem::intersects(const QRectF &rect)
 {
-    return std::ranges::any_of(m_items, [this, rect](const auto &item) {
-        return item->intersects(m_transform.inverted().map(rect).boundingRect());
+    // Every child needs the same local rectangle, so invert the transform once
+    const QRectF localRect{m_transform.inverted().map(rect).boundingRect()};
+    return std::ranges::any_of(m_items, [&localRect](const auto &item) {
+        return item->intersects(localRect);
     });
 }
 

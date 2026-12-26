@@ -33,6 +33,7 @@ public:
 
     void paintCanvas(const std::function<void(QPainter &)> &paintFunc);
     void paintOverlay(const std::function<void(QPainter &)> &paintFunc);
+    void paintOverlayRegion(const QRect &region, const std::function<void(QPainter &)> &paintFunc);
     void paintBoardGrid(const QPointF &worldOffset, qreal zoom, const QRegion &region = {});
     void setBoardGridEnabled(bool enabled);
     void setDrawingCursorEnabled(bool enabled);

@@ -7,6 +7,8 @@
 #include <QList>
 #include <QPainter>
 #include <QRectF>
+#include <QSet>
+#include <QVarLengthArray>
 #include <memory>
 
 #include "item/item.hpp"
@@ -62,6 +64,10 @@ public:
     template<typename Shape>
     QList<ItemPtr> queryItems(const Shape &shape) const;
 
+    // One traversal for many rectangles. The result at index i holds the items
+    // whose bounding box intersects rects[i], in z-order.
+    [[nodiscard]] QList<QList<ItemPtr>> queryItemsPerRect(const QList<QRectF> &rects) const;
+
     void draw(QPainter &painter, const QPointF &offset) const;
     [[nodiscard]] const QRectF &boundingBox() const;
 
@@ -74,16 +80,21 @@ public:
     [[nodiscard]] bool canMoveForwards(const ItemPtr &item) const;
 
 private:
-    bool insert(const ItemPtr &item, bool updateOrder);
-    void update(const ItemPtr &item, const QRectF &oldBoundingBox, bool inserted);
+    bool insert(const ItemPtr &item, const QRectF &itemBox, bool updateOrder);
+    void deleteFromNode(const ItemPtr &item, const QRectF &itemBox, bool updateOrder);
 
     template<typename Shape, typename QueryCondition>
     void query(const Shape &shape, QueryCondition condition, QList<ItemPtr> &out) const;
 
+    // Only the rectangle indices in candidates can still match this node
+    void queryRects(const QList<QRectF> &rects, const QVarLengthArray<int, 64> &candidates, QList<QList<ItemPtr>> &out) const;
+
     void subdivide();
     void expand(const QPointF &point);
 
-    [[nodiscard]] QSet<ItemPtr> getAllUniqueItems(bool excludeLocked = false) const;
+    void collectItems(bool excludeLocked, QSet<ItemPtr> &seen, QList<ItemPtr> &out) const;
+    // Sorts items by z-index with one z lookup per item instead of two per comparison
+    static void sortByZOrder(QList<ItemPtr> &items, const OrderedList &orderedList);
 };
 
 #include "quadtree.ipp"

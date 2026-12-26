@@ -117,6 +117,10 @@ void ArrowItem::updatePath()
 
 bool ArrowItem::intersects(const QRectF &rect)
 {
+    // Mapping the path is expensive, reject on the bounding box first
+    if (!boundingBox().intersects(rect)) {
+        return false;
+    }
     return transformObj().map(m_path).intersects(rect);
 }
 

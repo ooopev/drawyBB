@@ -5,6 +5,7 @@
 #include "freeform.hpp"
 
 #include <QJsonObject>
+#include <algorithm>
 
 #include "common/constants.hpp"
 #include "common/utils/freehand.hpp"
@@ -162,6 +163,26 @@ void FreeformItem::drawNonSolidStroke(QPainter &painter, const QPointF &offset, 
 bool FreeformItem::isBufferFull() const
 {
     return m_pointBuffer.size() >= m_maxBufferSize;
+}
+
+QRectF FreeformItem::bufferBounds() const
+{
+    if (m_pointBuffer.isEmpty()) return {};
+
+    qreal left = m_pointBuffer.front().x();
+    qreal right = left;
+    qreal top = m_pointBuffer.front().y();
+    qreal bottom = top;
+    for (const QPointF &point : m_pointBuffer) {
+        left = std::min(left, point.x());
+        right = std::max(right, point.x());
+        top = std::min(top, point.y());
+        bottom = std::max(bottom, point.y());
+    }
+
+    // The freehand outline and antialiasing can extend beyond the input points.
+    const qreal margin = std::max<qreal>(2, property(Property::Type::StrokeWidth).value<qreal>() * 2);
+    return QRectF(QPointF(left - margin, top - margin), QPointF(right + margin, bottom + margin));
 }
 
 void FreeformItem::drawBuffer(QPainter &painter, const QPointF &offset) const
