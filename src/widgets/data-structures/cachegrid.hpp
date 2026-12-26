@@ -24,17 +24,21 @@ public:
     [[nodiscard]] const QPoint &point() const;
     [[nodiscard]] bool dirty() const;
     void setDirty(bool dirty);
+    [[nodiscard]] bool hasContent() const;
+    void setHasContent(bool hasContent);
 
     [[nodiscard]] QPixmap &pixmap() const;
+    [[nodiscard]] bool hasPixmap() const;
     void paint(const std::function<void(QPainter &)> &paintFunc);
 
 private:
     QPoint m_point;
     QPoint m_origin;
-    std::unique_ptr<QPixmap> m_pixmap{nullptr};
+    mutable std::unique_ptr<QPixmap> m_pixmap{nullptr};
     std::weak_ptr<CacheCell> nextCell;
     std::weak_ptr<CacheCell> prevCell;
     bool m_dirty{};
+    bool m_hasContent{false};
 
     QSize m_size;
 

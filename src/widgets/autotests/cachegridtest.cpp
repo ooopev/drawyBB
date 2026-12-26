@@ -38,4 +38,22 @@ void CacheGridTest::itemAlignedGridUsesOneCell()
     QCOMPARE(grid.queryCells(QRect(200, 100, 50, 50)).size(), 1);
 }
 
+void CacheGridTest::evictionReusesUnreferencedPixmap()
+{
+    CacheGrid grid(1, QSize(50, 50));
+    auto first = grid.cell(QPoint(0, 0));
+    auto *pixmap = &first->pixmap();
+    first->setDirty(false);
+    first.reset();
+
+    auto second = grid.cell(QPoint(1, 0));
+    QCOMPARE(second->point(), QPoint(1, 0));
+    QCOMPARE(&second->pixmap(), pixmap);
+    QVERIFY(second->dirty());
+
+    auto third = grid.cell(QPoint(2, 0));
+    QCOMPARE(second->point(), QPoint(1, 0));
+    QVERIFY(&third->pixmap() != &second->pixmap());
+}
+
 #include "moc_cachegridtest.cpp"

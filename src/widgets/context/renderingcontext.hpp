@@ -7,7 +7,7 @@
 #include <QRect>
 #include <QPointF>
 #include <QSize>
-#include <QTimer>
+#include <QChronoTimer>
 #include "libdrawywidgets_private_export.h"
 
 class Canvas;
@@ -52,9 +52,10 @@ Q_SIGNALS:
 
 private:
     void canvasResized();
+    void startFrameTimer();
     Canvas *m_canvas{nullptr};
 
-    QTimer m_frameTimer;
+    QChronoTimer m_frameTimer;
 
     bool m_needsReRender{false};
     bool m_needsUpdate{false};

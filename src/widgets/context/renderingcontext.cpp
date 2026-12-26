@@ -6,6 +6,7 @@
 
 #include <QPoint>
 #include <QScreen>
+#include <chrono>
 
 #include "applicationcontext.hpp"
 #include "canvas/canvas.hpp"
@@ -25,12 +26,13 @@ RenderingContext::RenderingContext(ApplicationContext *context)
     , m_applicationContext(context)
 {
     m_canvas = new Canvas(m_applicationContext->parentWidget());
+    m_frameTimer.setTimerType(Qt::PreciseTimer);
     m_cacheGrid = std::make_unique<CacheGrid>(100, QSize{500, 500});
     m_itemCache = std::make_unique<ItemCache>(m_applicationContext);
     canvasResized();
 
     connect(m_canvas, &Canvas::resizeEventCalled, this, &RenderingContext::canvasResized);
-    connect(&m_frameTimer, &QTimer::timeout, m_canvas, [&]() {
+    connect(&m_frameTimer, &QChronoTimer::timeout, m_canvas, [&]() {
         if (m_needsReRender) {
             Common::renderCanvas(m_applicationContext);
             m_needsReRender = false;
@@ -55,8 +57,6 @@ RenderingContext::RenderingContext(ApplicationContext *context)
             m_frameTimer.stop();
         }
     });
-
-    m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 RenderingContext::~RenderingContext()
@@ -153,9 +153,8 @@ int RenderingContext::fps() const
 {
     const QScreen *screen{m_canvas->screen()};
     if (screen) {
-        // Full canvas composition at a high display refresh rate can block input.
         const int refreshRate = qRound(screen->refreshRate());
-        return refreshRate > 0 ? qMin(refreshRate, 60) : 60;
+        return refreshRate > 0 ? refreshRate : 60;
     }
 
     return 60;
@@ -184,14 +183,14 @@ void RenderingContext::canvasResized()
 void RenderingContext::markForRender()
 {
     m_needsReRender = true;
-    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
+    startFrameTimer();
 }
 
 void RenderingContext::markForUpdate()
 {
     m_needsUpdate = true;
     m_updateRegion = {};
-    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
+    startFrameTimer();
 }
 
 void RenderingContext::markForUpdate(const QRect &region)
@@ -203,7 +202,16 @@ void RenderingContext::markForUpdate(const QRect &region)
         m_updateRegion |= region;
     }
     m_needsUpdate = true;
-    if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
+    startFrameTimer();
+}
+
+void RenderingContext::startFrameTimer()
+{
+    if (m_frameTimer.isActive()) {
+        return;
+    }
+    m_frameTimer.setInterval(std::chrono::nanoseconds{1'000'000'000 / qMax(1, fps())});
+    m_frameTimer.start();
 }
 
 bool RenderingContext::needsFullComposition(const QPointF &offset, qreal zoom, const QSize &size, bool handlesVisible) const

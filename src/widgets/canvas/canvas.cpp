@@ -179,6 +179,7 @@ void Canvas::paintBoardBackground(const QRegion &region)
     }
 
     QPainter painter(m_canvas.get());
+    painter.setCompositionMode(QPainter::CompositionMode_Source);
     if (region.isEmpty()) {
         painter.drawPixmap(0, 0, m_backgroundCache);
     } else {

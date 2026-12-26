@@ -10,11 +10,9 @@
 CacheCell::CacheCell(const QPoint &point, const QSize &size, const QPoint &origin)
     : m_point{point}
     , m_origin{origin}
-    , m_pixmap{std::make_unique<QPixmap>(size)}
     , m_dirty{true}
     , m_size{size}
 {
-    m_pixmap->fill(Qt::transparent);
 }
 
 CacheCell::~CacheCell()
@@ -33,12 +31,21 @@ bool CacheCell::dirty() const
 
 QPixmap &CacheCell::pixmap() const
 {
+    if (!m_pixmap) {
+        m_pixmap = std::make_unique<QPixmap>(m_size);
+        m_pixmap->fill(Qt::transparent);
+    }
     return *m_pixmap;
+}
+
+bool CacheCell::hasPixmap() const
+{
+    return bool(m_pixmap);
 }
 
 void CacheCell::paint(const std::function<void(QPainter &)> &paintFunc)
 {
-    QPainter painter{m_pixmap.get()};
+    QPainter painter{&pixmap()};
     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
     painter.setClipRegion(m_pixmap->rect());
@@ -57,6 +64,16 @@ QRect CacheCell::rect() const
 void CacheCell::setDirty(bool dirty)
 {
     m_dirty = dirty;
+}
+
+bool CacheCell::hasContent() const
+{
+    return m_hasContent;
+}
+
+void CacheCell::setHasContent(bool hasContent)
+{
+    m_hasContent = hasContent;
 }
 
 const QSize &CacheCell::cellSize() const
@@ -165,6 +182,7 @@ std::shared_ptr<CacheCell> CacheGrid::cell(const QPoint &point)
 {
     std::shared_ptr<CacheCell> cur{};
     if (!m_grid.contains(point) || !m_grid[point]) {
+        std::shared_ptr<CacheCell> reusable;
         if (m_curSize == m_maxSize) {
             // deleting least recently used cell
             std::shared_ptr<CacheCell> temp{m_headCell->nextCell};
@@ -172,13 +190,21 @@ std::shared_ptr<CacheCell> CacheGrid::cell(const QPoint &point)
             if (auto next = temp->nextCell.lock()) {
                 next->prevCell = m_headCell;
             }
-            m_grid[temp->point()] = nullptr;
             m_grid.remove(temp->point());
-            temp.reset();
+            if (temp.use_count() == 1) {
+                reusable = std::move(temp);
+            }
             m_curSize--;
         }
 
-        cur = std::make_shared<CacheCell>(point, m_cellSize, m_origin);
+        if (reusable) {
+            cur = std::move(reusable);
+            cur->m_point = point;
+            cur->m_dirty = true;
+            cur->m_hasContent = false;
+        } else {
+            cur = std::make_shared<CacheCell>(point, m_cellSize, m_origin);
+        }
         m_grid[point] = cur;
         m_curSize++;
     } else {

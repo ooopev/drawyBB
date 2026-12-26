@@ -12,4 +12,5 @@ class CacheGridTest : public QObject
 private Q_SLOTS:
     void invalidationDoesNotAllocateCells();
     void itemAlignedGridUsesOneCell();
+    void evictionReusesUnreferencedPixmap();
 };

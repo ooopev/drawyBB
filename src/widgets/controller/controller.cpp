@@ -204,20 +204,35 @@ void Controller::keyPressed(QKeyEvent *event)
     contextEvent->setModifiers(event->modifiers());
     contextEvent->setText(event->text());
 
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat() && !m_spacePanActive) {
-        bool shouldActivateSpacePan{true};
-        Tool &curTool{toolBar->curTool()};
-        if (curTool.type() == Tool::Type::Text) {
-            auto *textTool{dynamic_cast<TextTool *>(&curTool)};
-            const std::shared_ptr<TextItem> curItem{textTool == nullptr ? nullptr : textTool->curItem()};
+    bool editingText = false;
+    Tool &curTool = toolBar->curTool();
+    if (curTool.type() == Tool::Type::Text) {
+        auto *textTool = dynamic_cast<TextTool *>(&curTool);
+        const auto item = textTool == nullptr ? nullptr : textTool->curItem();
+        editingText = item && item->mode() == TextItem::Mode::Edit;
+    }
 
-            // we don't want to handle it in case the user is editing text
-            if (curItem && curItem->mode() == TextItem::Mode::Edit) {
-                shouldActivateSpacePan = false;
-            }
+    // Tablet key bindings can arrive as text without matching QAction's key sequence.
+    if (!editingText && !event->isAutoRepeat()) {
+        const QChar character = event->text().size() == 1 ? event->text().front().toLower() : QChar{};
+        // X11 keycodes 34 and 35 are the physical [ and ] keys on this layout.
+        const bool x11 = QGuiApplication::platformName() == QStringLiteral("xcb");
+        if (event->key() == Qt::Key_BracketLeft || event->key() == int(u'Х') || character == u'[' || character == u'х' ||
+            (x11 && event->nativeScanCode() == 34)) {
+            toolBar->selectPreviousTool();
+            event->accept();
+            return;
         }
+        if (event->key() == Qt::Key_BracketRight || event->key() == int(u'Ъ') || character == u']' || character == u'ъ' ||
+            (x11 && event->nativeScanCode() == 35)) {
+            toolBar->selectNextTool();
+            event->accept();
+            return;
+        }
+    }
 
-        if (shouldActivateSpacePan) {
+    if (event->key() == Qt::Key_Space && !event->isAutoRepeat() && !m_spacePanActive) {
+        if (!editingText) {
             m_spacePanPreviousTool = curTool.type();
             m_spacePanActive = true;
             toolBar->changeTool(Tool::Type::Move);
