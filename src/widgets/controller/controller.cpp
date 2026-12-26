@@ -32,9 +32,12 @@ Controller::Controller(ApplicationContext *context, QObject *parent)
     , m_context{context}
 {
     connect(qApp, &QGuiApplication::applicationStateChanged, this, &Controller::applicationStateChanged);
-    connect(m_context->uiContext()->toolBar(), &ToolBar::toolChanged, this, [this]() {
+    connect(m_context->uiContext()->toolBar(), &ToolBar::toolChanged, this, [this](Tool &tool) {
         m_clickCount = 0;
         m_lastClickTime = 0;
+        if (m_spacePanActive && tool.type() != Tool::Type::Move) {
+            m_spacePanActive = false;
+        }
     });
 }
 
