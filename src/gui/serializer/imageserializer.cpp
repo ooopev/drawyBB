@@ -5,8 +5,6 @@
  */
 
 #include "imageserializer.hpp"
-#include <QBuffer>
-#include <QByteArray>
 #include <QJsonObject>
 
 using namespace Qt::Literals::StringLiterals;
@@ -23,11 +21,7 @@ QJsonObject ImageSerializer::serialize(int zorder) const
     QJsonObject obj = ItemSerializer::serialize(zorder);
     const ImageItem *img = static_cast<const ImageItem *>(mItem);
 
-    QByteArray data;
-    QBuffer dataBuf(&data);
-    img->pixmap().save(&dataBuf, "PNG");
-
-    obj[u"image_data"_s] = QJsonValue(QString::fromUtf8(data.toBase64()));
+    obj[u"image_data"_s] = QJsonValue(img->serializedImageData());
     obj[u"bounding_box"_s] = ItemSerializer::toJson(img->normalizedBoundingBox());
     return obj;
 }

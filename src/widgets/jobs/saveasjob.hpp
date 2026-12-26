@@ -27,6 +27,7 @@ public:
     [[nodiscard]] bool canStart() const;
 
     void start();
+    void startIncremental();
 
     [[nodiscard]] SaveAsInfo saveAsInfo() const;
     void setSaveAsInfo(const SaveAsInfo &newSaveAsInfo);
@@ -35,6 +36,7 @@ Q_SIGNALS:
     void saveFileDone(const QJsonObject &obj);
 
 private:
+    LIBDRAWYWIDGETS_NO_EXPORT void startSerialization(bool incremental);
     LIBDRAWYWIDGETS_NO_EXPORT void slotSerializeDone(const QJsonObject &obj);
     SaveAsInfo mSaveAsInfo;
     ApplicationContext *const mApplicationContext;

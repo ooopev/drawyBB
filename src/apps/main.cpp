@@ -12,6 +12,7 @@
 #include <KStyleManager>
 #include <QTimer>
 #include <QMessageLogger>
+#include <QPaintEvent>
 
 #include <memory>
 
@@ -34,6 +35,18 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+namespace
+{
+struct PaintWork {
+    qint64 paintNs{0};
+    qint64 pixels{0};
+    qint64 canvasPixels{0};
+    int events{0};
+};
+
+thread_local PaintWork *activePaintWork = nullptr;
+}
+
 class LagTracingApplication : public QApplication
 {
 public:
@@ -46,12 +59,31 @@ public:
         const qint64 started = PerfTrace::nowNs();
         const QEvent::Type type = event->type();
         const char *receiverClass = receiver ? receiver->metaObject()->className() : "null";
+        PaintWork work;
+        PaintWork *previousPaintWork = activePaintWork;
+        if (type == QEvent::UpdateRequest) activePaintWork = &work;
+        if (type == QEvent::Paint && activePaintWork) {
+            const QRect rect = static_cast<QPaintEvent *>(event)->rect();
+            const qint64 pixels = qint64(rect.width()) * rect.height();
+            activePaintWork->pixels += pixels;
+            if (qstrcmp(receiverClass, "Canvas") == 0) activePaintWork->canvasPixels += pixels;
+            ++activePaintWork->events;
+        }
         const bool handled = QApplication::notify(receiver, event);
         const qint64 elapsed = PerfTrace::nowNs() - started;
+        if (type == QEvent::Paint && activePaintWork) activePaintWork->paintNs += elapsed;
+        if (type == QEvent::UpdateRequest) activePaintWork = previousPaintWork;
         if (elapsed >= PerfTrace::thresholdNs()) {
-            QMessageLogger(__FILE__, __LINE__, Q_FUNC_INFO, "org.kde.drawy.performance").warning().nospace()
+            auto log = QMessageLogger(__FILE__, __LINE__, Q_FUNC_INFO, "org.kde.drawy.performance").warning().nospace();
+            log
                 << "stage=qt_event total_ms=" << PerfTrace::milliseconds(elapsed)
                 << " event_type=" << int(type) << " receiver=" << receiverClass;
+            if (type == QEvent::UpdateRequest) {
+                log << " widget_paint_ms=" << PerfTrace::milliseconds(work.paintNs)
+                    << " other_ms=" << PerfTrace::milliseconds(elapsed - work.paintNs)
+                    << " paint_events=" << work.events << " paint_pixels=" << work.pixels
+                    << " canvas_pixels=" << work.canvasPixels;
+            }
         }
         return handled;
     }

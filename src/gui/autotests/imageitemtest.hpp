@@ -19,6 +19,7 @@ private Q_SLOTS:
     void shouldHaveDefaultValues();
     void shouldSerializeDefaultValue();
     void shouldSerializeImage();
+    void shouldInvalidateSerializedImageAfterReplacement();
     void shouldSelectAndKeepPainterState();
     void shouldDuplicateWithoutResampling();
 };

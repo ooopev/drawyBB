@@ -6,6 +6,7 @@
 #pragma once
 #include "libdrawywidgets_private_export.h"
 #include <QObject>
+#include <QThreadPool>
 
 class ApplicationContext;
 class LIBDRAWYWIDGETS_TESTS_EXPORT AutoSaveJob : public QObject
@@ -19,5 +20,8 @@ public:
     void saveFile();
 
 private:
+    void saveFileIncremental();
+    QThreadPool m_savePool;
+    bool m_closing{false};
     ApplicationContext *const mApplicationContext;
 };

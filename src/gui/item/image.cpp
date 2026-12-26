@@ -7,6 +7,7 @@
 #include "common/utils/math.hpp"
 #include "serializer/imagedeserializer.hpp"
 #include "serializer/imageserializer.hpp"
+#include <QBuffer>
 #include <QJsonObject>
 #include <utility>
 
@@ -87,10 +88,23 @@ const QPixmap &ImageItem::pixmap() const
     return m_pixmap;
 }
 
-void ImageItem::setPixmap(QPixmap pixmap)
+void ImageItem::setPixmap(QPixmap pixmap, QString encodedPng)
 {
     m_pixmap = std::move(pixmap);
     m_displayPixmap = {};
+    m_serializedImageData = std::move(encodedPng);
+}
+
+const QString &ImageItem::serializedImageData() const
+{
+    if (m_serializedImageData.isEmpty() && !m_pixmap.isNull()) {
+        QByteArray data;
+        QBuffer buffer(&data);
+        if (buffer.open(QIODevice::WriteOnly) && m_pixmap.save(&buffer, "PNG")) {
+            m_serializedImageData = QString::fromLatin1(data.toBase64());
+        }
+    }
+    return m_serializedImageData;
 }
 
 QSizeF ImageItem::pastedSize() const

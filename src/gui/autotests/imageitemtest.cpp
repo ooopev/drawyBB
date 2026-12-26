@@ -51,9 +51,30 @@ void ImageItemTest::shouldSerializeImage()
     pixmap.load(QLatin1StringView(DRAWY_GUI_DATA_DIR) + u"/image/testimage.png"_s);
     f.setPixmap(pixmap);
     const QJsonObject obj = f.serialize(-1);
+    ImageItem restored;
+    restored.deserialize(obj);
+    QCOMPARE(restored.serialize(-1).value(u"image_data"_s), obj.value(u"image_data"_s));
     const QJsonDocument doc(obj);
     const QByteArray ba = doc.toJson();
     AutoTestHelper::compareFile(u"/image/"_s, ba, u"image"_s);
+}
+
+void ImageItemTest::shouldInvalidateSerializedImageAfterReplacement()
+{
+    ImageItem item;
+    QImage red(32, 32, QImage::Format_ARGB32_Premultiplied);
+    red.fill(Qt::red);
+    item.setPixmap(QPixmap::fromImage(red));
+    const QString first = item.serialize(-1).value(u"image_data"_s).toString();
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(item.serialize(-1).value(u"image_data"_s).toString(), first);
+
+    QImage blue(32, 32, QImage::Format_ARGB32_Premultiplied);
+    blue.fill(Qt::blue);
+    item.setPixmap(QPixmap::fromImage(blue));
+    const QString second = item.serialize(-1).value(u"image_data"_s).toString();
+    QVERIFY(second != first);
+    QCOMPARE(QImage::fromData(QByteArray::fromBase64(second.toLatin1())).pixelColor(0, 0), QColor(Qt::blue));
 }
 
 void ImageItemTest::shouldSelectAndKeepPainterState()

@@ -41,6 +41,7 @@ Canvas::Canvas(QWidget *parent)
 
     setTabletTracking(true);
     setMouseTracking(true);
+    setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_InputMethodEnabled);
 
     setFocusPolicy(Qt::ClickFocus);

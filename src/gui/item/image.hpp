@@ -8,6 +8,7 @@
 #include "item.hpp"
 
 #include <QSizeF>
+#include <QString>
 
 class QPixmap;
 
@@ -30,7 +31,8 @@ public:
     void deserialize(const QJsonObject &obj) override;
 
     [[nodiscard]] const QPixmap &pixmap() const;
-    void setPixmap(QPixmap pixmap);
+    void setPixmap(QPixmap pixmap, QString encodedPng = {});
+    [[nodiscard]] const QString &serializedImageData() const;
 
     QSizeF pastedSize() const;
 
@@ -42,4 +44,5 @@ protected:
 private:
     QPixmap m_pixmap;
     mutable QPixmap m_displayPixmap;
+    mutable QString m_serializedImageData;
 };

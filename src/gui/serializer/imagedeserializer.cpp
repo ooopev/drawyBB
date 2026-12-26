@@ -26,8 +26,9 @@ void ImageDeserializer::deserialize(const QJsonObject &obj)
     const QRectF box = toRectF(value(obj, u"bounding_box"_s));
     image->setBox(box);
 
-    const QByteArray data{QByteArray::fromBase64(value(obj, u"image_data"_s).toString().toUtf8())};
+    const QString encodedPng = value(obj, u"image_data"_s).toString();
+    const QByteArray data{QByteArray::fromBase64(encodedPng.toUtf8())};
     QPixmap pixmap;
-    pixmap.loadFromData(data, "PNG");
-    image->setPixmap(std::move(pixmap));
+    const bool loaded = pixmap.loadFromData(data, "PNG");
+    image->setPixmap(std::move(pixmap), loaded ? encodedPng : QString{});
 }

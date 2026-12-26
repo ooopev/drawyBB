@@ -29,6 +29,16 @@ bool SaveAsJob::canStart() const
 
 void SaveAsJob::start()
 {
+    startSerialization(false);
+}
+
+void SaveAsJob::startIncremental()
+{
+    startSerialization(true);
+}
+
+void SaveAsJob::startSerialization(bool incremental)
+{
     if (!canStart()) {
         qCWarning(DRAWY_LOG) << "File path is not defined";
         Q_EMIT saveFileDone({});
@@ -43,7 +53,11 @@ void SaveAsJob::start()
     };
     job->setSerializeInfo(info);
     connect(job, &SerializeJob::serializeDone, this, &SaveAsJob::slotSerializeDone);
-    job->start();
+    if (incremental) {
+        job->startIncremental();
+    } else {
+        job->start();
+    }
 }
 
 void SaveAsJob::slotSerializeDone(const QJsonObject &obj)
