@@ -30,6 +30,8 @@ public:
         DeleteSelection,
         DuplicateSelection,
         ToggleToolLock,
+        PreviousTool,
+        NextTool,
         ExportAsImage,
         ExportSelectedElementsAsImage,
         SwitchToSelectionTool,

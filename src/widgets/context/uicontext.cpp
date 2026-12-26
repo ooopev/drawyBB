@@ -7,7 +7,6 @@
 #include "applicationcontext.hpp"
 #include "canvas/canvas.hpp"
 #include "common/constants.hpp"
-#include "common/renderitems.hpp"
 #include "common/utils/spellcheckhighlighter.hpp"
 #include "components/bottomleftwidgets.hpp"
 #include "components/frame.hpp"
@@ -208,13 +207,16 @@ Event *UIContext::appEvent() const
 
 void UIContext::toolChanged(Tool &tool)
 {
+    auto *renderingContext = m_applicationContext->renderingContext();
+    const bool clearSelection = tool.type() != Tool::Type::Selection && !m_applicationContext->selectionContext()->selectedItems().empty();
     if (tool.type() != Tool::Type::Selection) {
         m_applicationContext->selectionContext()->reset();
     }
+    if (clearSelection) {
+        renderingContext->markForRender();
+    }
 
-    Common::renderCanvas(m_applicationContext);
-
-    auto canvas{m_applicationContext->renderingContext()->canvas()};
+    auto canvas{renderingContext->canvas()};
 
     if (m_lastTool != nullptr) {
         m_lastTool->cleanup();
@@ -225,7 +227,7 @@ void UIContext::toolChanged(Tool &tool)
     canvas->setCursor(tool.cursor());
     canvas->setFocus(Qt::OtherFocusReason);
 
-    m_applicationContext->renderingContext()->markForUpdate();
+    renderingContext->markForUpdate();
 }
 
 void UIContext::reset()

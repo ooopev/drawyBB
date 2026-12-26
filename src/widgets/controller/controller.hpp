@@ -9,11 +9,12 @@
 #include <QObject>
 #include <memory>
 
+#include "libdrawywidgets_private_export.h"
 #include "tools/tool.hpp"
 class ApplicationContext;
 class Item;
 
-class Controller : public QObject
+class LIBDRAWYWIDGETS_TESTS_EXPORT Controller : public QObject
 {
     Q_OBJECT
 

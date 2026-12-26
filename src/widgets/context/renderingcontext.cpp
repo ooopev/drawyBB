@@ -153,7 +153,9 @@ int RenderingContext::fps() const
 {
     const QScreen *screen{m_canvas->screen()};
     if (screen) {
-        return static_cast<int>(screen->refreshRate());
+        // Full canvas composition at a high display refresh rate can block input.
+        const int refreshRate = qRound(screen->refreshRate());
+        return refreshRate > 0 ? qMin(refreshRate, 60) : 60;
     }
 
     return 60;

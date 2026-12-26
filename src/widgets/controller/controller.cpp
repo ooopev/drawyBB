@@ -32,6 +32,10 @@ Controller::Controller(ApplicationContext *context, QObject *parent)
     , m_context{context}
 {
     connect(qApp, &QGuiApplication::applicationStateChanged, this, &Controller::applicationStateChanged);
+    connect(m_context->uiContext()->toolBar(), &ToolBar::toolChanged, this, [this]() {
+        m_clickCount = 0;
+        m_lastClickTime = 0;
+    });
 }
 
 Controller::~Controller()
@@ -47,13 +51,10 @@ void Controller::mousePressed(QMouseEvent *event)
         return;
     }
 
-    if (event->button() != Qt::LeftButton) {
-        // A right click can add a bend while a line is being drawn; it must
-        // not turn the next left click into a spurious double click.
-        m_clickCount = 0;
-        m_lastClickTime = 0;
-    }
-    if (event->button() == Qt::LeftButton) {
+    auto toolBar{m_context->uiContext()->toolBar()};
+    const Tool::Type toolType{toolBar->curTool().type()};
+    const bool usesMultiClick{toolType == Tool::Type::Selection || toolType == Tool::Type::Text};
+    if (event->button() == Qt::LeftButton && usesMultiClick) {
         const qint64 lastTime{m_lastClickTime};
         m_lastClickTime = QDateTime::currentMSecsSinceEpoch();
         if (m_lastClickTime - lastTime <= Common::doubleClickInterval && !m_mouseMoved) {
@@ -69,10 +70,14 @@ void Controller::mousePressed(QMouseEvent *event)
             m_clickCount = 1;
             m_mouseMoved = false;
         }
+    } else {
+        // Only selection and text tools use double clicks. A quick pen press
+        // after switching to the hand tool must still begin a drag.
+        m_clickCount = 0;
+        m_lastClickTime = 0;
     }
 
     auto contextEvent{m_context->uiContext()->appEvent()};
-    auto toolBar{m_context->uiContext()->toolBar()};
     auto canvas{m_context->renderingContext()->canvas()};
     contextEvent->setPos(event->pos(), canvas->scale());
     contextEvent->setButton(event->button());

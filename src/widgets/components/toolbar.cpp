@@ -11,6 +11,7 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <QActionGroup>
+#include <QAbstractButton>
 #include <QMenu>
 #include "tools/linedrawingtool.hpp"
 #include "common/boardappearance.hpp"
@@ -227,6 +228,36 @@ void ToolBar::changeTool(Tool::Type type)
 
     m_group->button(id)->setChecked(true);
     Q_EMIT toolChanged(curTool());
+}
+
+void ToolBar::selectPreviousTool()
+{
+    selectAdjacentTool(-1);
+}
+
+void ToolBar::selectNextTool()
+{
+    selectAdjacentTool(1);
+}
+
+void ToolBar::selectAdjacentTool(int direction)
+{
+    const int currentIndex = m_layout->indexOf(m_group->checkedButton());
+    if (currentIndex < 0) {
+        return;
+    }
+
+    for (int index = currentIndex + direction; index >= 0 && index < m_layout->count(); index += direction) {
+        auto *button = qobject_cast<QAbstractButton *>(m_layout->itemAt(index)->widget());
+        if (!button || !button->isVisible() || !button->isEnabled()) {
+            continue;
+        }
+        const int id = m_group->id(button);
+        if (id >= 0) {
+            changeTool(static_cast<Tool::Type>(id));
+            return;
+        }
+    }
 }
 
 Tool &ToolBar::tool(Tool::Type type) const

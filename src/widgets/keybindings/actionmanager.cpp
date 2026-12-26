@@ -117,15 +117,21 @@ ActionManager::ActionManager(KActionCollection *actionCollection, ApplicationCon
                  {QKeySequence(QKeyCombination(Qt::Key_Q))},
                  this,
                  &ActionManager::toggleToolLock);
+    createAction(Action::PreviousTool,
+                 i18nc("@action", "Previous Tool"),
+                 {QKeySequence(QKeyCombination(Qt::Key_BracketLeft)), QKeySequence(u"Х"_s)},
+                 this,
+                 [this]() { m_context->uiContext()->toolBar()->selectPreviousTool(); });
+    createAction(Action::NextTool,
+                 i18nc("@action", "Next Tool"),
+                 {QKeySequence(QKeyCombination(Qt::Key_BracketRight)), QKeySequence(u"Ъ"_s)},
+                 this,
+                 [this]() { m_context->uiContext()->toolBar()->selectNextTool(); });
     createAction(Action::Clear, i18nc("@action", "Clear Canvas"), {}, this, &ActionManager::clear)->setIcon(QIcon::fromTheme(u"edit-delete"_s));
 
     createToolAction(Action::SwitchToFreeformTool,
                      i18nc("@action", "Freeform Tool"),
-                     {QKeySequence(QKeyCombination(Qt::Key_P)),
-                      QKeySequence(QKeyCombination(Qt::Key_2)),
-                      QKeySequence(QKeyCombination(Qt::Key_B)),
-                      QKeySequence(QKeyCombination(Qt::Key_BracketLeft)),
-                      QKeySequence(u"Х"_s)},
+                     {QKeySequence(QKeyCombination(Qt::Key_P)), QKeySequence(QKeyCombination(Qt::Key_2)), QKeySequence(QKeyCombination(Qt::Key_B))},
                      Tool::Type::Freeform);
     createToolAction(Action::SwitchToEraserTool, i18nc("@action", "Eraser Tool"), {QKeySequence(QKeyCombination(Qt::Key_E)), QKeySequence(QKeyCombination(Qt::Key_8))}, Tool::Type::Eraser);
     createToolAction(Action::SwitchToSelectionTool, i18nc("@action", "Selection Tool"), {QKeySequence(QKeyCombination(Qt::Key_S)), QKeySequence(QKeyCombination(Qt::Key_1))}, Tool::Type::Selection);
@@ -133,10 +139,7 @@ ActionManager::ActionManager(KActionCollection *actionCollection, ApplicationCon
     createToolAction(Action::SwitchToEllipseTool, i18nc("@action", "Ellipse Tool"), {QKeySequence(QKeyCombination(Qt::Key_O)), QKeySequence(QKeyCombination(Qt::Key_5))}, Tool::Type::Ellipse);
     createToolAction(Action::SwitchToLineTool,
                      i18nc("@action", "Line Tool"),
-                     {QKeySequence(QKeyCombination(Qt::Key_L)),
-                      QKeySequence(QKeyCombination(Qt::Key_7)),
-                      QKeySequence(QKeyCombination(Qt::Key_BracketRight)),
-                      QKeySequence(u"Ъ"_s)},
+                     {QKeySequence(QKeyCombination(Qt::Key_L)), QKeySequence(QKeyCombination(Qt::Key_7))},
                      Tool::Type::Line);
     createToolAction(Action::SwitchToTextTool, i18nc("@action", "Text Tool"), {QKeySequence(QKeyCombination(Qt::Key_T)), QKeySequence(QKeyCombination(Qt::Key_9))}, Tool::Type::Text);
     createToolAction(Action::SwitchToArrowTool, i18nc("@action", "Arrow Tool"), {QKeySequence(QKeyCombination(Qt::Key_A)), QKeySequence(QKeyCombination(Qt::Key_6))}, Tool::Type::Arrow);
@@ -263,6 +266,10 @@ QString ActionManager::actionName(Action type) const
         return u"duplicate_selection"_s;
     case Action::ToggleToolLock:
         return u"toggle_tool_lock"_s;
+    case Action::PreviousTool:
+        return u"previous_tool"_s;
+    case Action::NextTool:
+        return u"next_tool"_s;
     case Action::ExportAsImage:
         return u"export_as_image"_s;
     case Action::ExportSelectedElementsAsImage:

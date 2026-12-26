@@ -6,6 +6,7 @@
 
 #include "context/applicationcontext.hpp"
 #include "frame.hpp"
+#include "libdrawywidgets_private_export.h"
 #include <QShowEvent>
 
 #include "tools/customtool.hpp"
@@ -14,7 +15,7 @@ class QButtonGroup;
 class QHBoxLayout;
 class QToolButton;
 
-class ToolBar : public Frame
+class LIBDRAWYWIDGETS_TESTS_EXPORT ToolBar : public Frame
 {
     Q_OBJECT
 public:
@@ -26,6 +27,8 @@ public:
 
     [[nodiscard]] Tool &tool(Tool::Type type) const;
     void changeTool(Tool::Type type);
+    void selectPreviousTool();
+    void selectNextTool();
 
     void showEvent(QShowEvent *event) override;
 
@@ -41,6 +44,7 @@ Q_SIGNALS:
 
 private:
     void onToolChanged(int id);
+    void selectAdjacentTool(int direction);
     QButtonGroup *const m_group;
     QHBoxLayout *const m_layout;
     QToolButton *m_lockButton{nullptr};
