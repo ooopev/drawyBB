@@ -121,13 +121,23 @@ ActionManager::ActionManager(KActionCollection *actionCollection, ApplicationCon
 
     createToolAction(Action::SwitchToFreeformTool,
                      i18nc("@action", "Freeform Tool"),
-                     {QKeySequence(QKeyCombination(Qt::Key_P)), QKeySequence(QKeyCombination(Qt::Key_2)), QKeySequence(QKeyCombination(Qt::Key_B))},
+                     {QKeySequence(QKeyCombination(Qt::Key_P)),
+                      QKeySequence(QKeyCombination(Qt::Key_2)),
+                      QKeySequence(QKeyCombination(Qt::Key_B)),
+                      QKeySequence(QKeyCombination(Qt::Key_BracketLeft)),
+                      QKeySequence(u"Х"_s)},
                      Tool::Type::Freeform);
     createToolAction(Action::SwitchToEraserTool, i18nc("@action", "Eraser Tool"), {QKeySequence(QKeyCombination(Qt::Key_E)), QKeySequence(QKeyCombination(Qt::Key_8))}, Tool::Type::Eraser);
     createToolAction(Action::SwitchToSelectionTool, i18nc("@action", "Selection Tool"), {QKeySequence(QKeyCombination(Qt::Key_S)), QKeySequence(QKeyCombination(Qt::Key_1))}, Tool::Type::Selection);
     createToolAction(Action::SwitchToRectangleTool, i18nc("@action", "Rectangle Tool"), {QKeySequence(QKeyCombination(Qt::Key_R)), QKeySequence(QKeyCombination(Qt::Key_3))}, Tool::Type::Rectangle);
     createToolAction(Action::SwitchToEllipseTool, i18nc("@action", "Ellipse Tool"), {QKeySequence(QKeyCombination(Qt::Key_O)), QKeySequence(QKeyCombination(Qt::Key_5))}, Tool::Type::Ellipse);
-    createToolAction(Action::SwitchToLineTool, i18nc("@action", "Line Tool"), {QKeySequence(QKeyCombination(Qt::Key_L)), QKeySequence(QKeyCombination(Qt::Key_7))}, Tool::Type::Line);
+    createToolAction(Action::SwitchToLineTool,
+                     i18nc("@action", "Line Tool"),
+                     {QKeySequence(QKeyCombination(Qt::Key_L)),
+                      QKeySequence(QKeyCombination(Qt::Key_7)),
+                      QKeySequence(QKeyCombination(Qt::Key_BracketRight)),
+                      QKeySequence(u"Ъ"_s)},
+                     Tool::Type::Line);
     createToolAction(Action::SwitchToTextTool, i18nc("@action", "Text Tool"), {QKeySequence(QKeyCombination(Qt::Key_T)), QKeySequence(QKeyCombination(Qt::Key_9))}, Tool::Type::Text);
     createToolAction(Action::SwitchToArrowTool, i18nc("@action", "Arrow Tool"), {QKeySequence(QKeyCombination(Qt::Key_A)), QKeySequence(QKeyCombination(Qt::Key_6))}, Tool::Type::Arrow);
     createToolAction(Action::SwitchToMoveTool, i18nc("@action", "Move Tool"), {QKeySequence(QKeyCombination(Qt::Key_M)), QKeySequence(QKeyCombination(Qt::Key_0))}, Tool::Type::Move);
