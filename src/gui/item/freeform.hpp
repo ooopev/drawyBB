@@ -57,6 +57,7 @@ protected:
     QList<qreal> m_pressureBuffer;
 
 private:
+    void flushPointBuffer();
     bool m_simulatePressure{true};
     QPainterPath m_path;
 };

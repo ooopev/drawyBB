@@ -42,7 +42,11 @@ void ItemCache::drawCached(QPainter &painter, const std::shared_ptr<Item> &item,
     const bool isCached{(gridIter != m_cacheGrids.end())};
 
     if (item->isDirty() || !isCached) {
-        const QSizeF itemSize{transformer.worldToGrid(boundingBox.size())};
+        // Align the cache grid to the item rather than the world origin. A
+        // small stroke crossing a global grid line otherwise gets rasterized
+        // two or four times, once for each cell it touches.
+        const QRect itemGridBounds = transformer.worldToGrid(boundingBox).toAlignedRect().adjusted(-2, -2, 2, 2);
+        const QSize itemSize = itemGridBounds.size().expandedTo(QSize(1, 1));
         const QSizeF maxCellSize{Common::maxItemCacheCellSize.toSizeF()};
 
         const QPointF worldOffset{mApplicationContext->spatialContext()->offsetPos()};
@@ -53,10 +57,13 @@ void ItemCache::drawCached(QPainter &painter, const std::shared_ptr<Item> &item,
         const int cols{static_cast<int>(qCeil(gridViewport.height() / maxCellSize.height())) + 1};
         const int maxCellCount{rows * cols};
 
-        const QSize cellSize{itemSize.toSize().boundedTo(Common::maxItemCacheCellSize).expandedTo(QSize(1, 1))};
+        constexpr qint64 maxSingleCellPixels = 1'000'000;
+        const bool fitsSingleCell = itemSize.width() <= 4096 && itemSize.height() <= 4096 &&
+            qint64(itemSize.width()) * itemSize.height() <= maxSingleCellPixels;
+        const QSize cellSize = fitsSingleCell ? itemSize : itemSize.boundedTo(Common::maxItemCacheCellSize);
 
-        auto newGrid{std::make_unique<CacheGrid>(maxCellCount * Common::itemCacheMultiplier, cellSize)};
-        newGrid->setBounds(transformer.worldToGrid(boundingBox).toAlignedRect());
+        auto newGrid{std::make_unique<CacheGrid>(maxCellCount * Common::itemCacheMultiplier, cellSize, itemGridBounds.topLeft())};
+        newGrid->setBounds(itemGridBounds);
 
         if (isCached) {
             gridIter->second = std::move(newGrid);

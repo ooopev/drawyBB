@@ -34,6 +34,16 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+namespace
+{
+QRect textUpdateRegion(ApplicationContext *context, const QRectF &worldBox)
+{
+    const auto viewBox = context->spatialContext()->coordinateTransformer().worldToView(worldBox);
+    const qreal scale = context->renderingContext()->canvas()->scale();
+    return QRectF(viewBox.topLeft() / scale, viewBox.size() / scale).toAlignedRect().adjusted(-3, -3, 3, 3);
+}
+}
+
 TextTool::TextTool(ApplicationContext *context)
     : DrawingTool(context)
 {
@@ -251,6 +261,7 @@ void TextTool::keyPressed(ApplicationContext *context)
     }
     const auto ev{context->uiContext()->appEvent()};
     if (ev->key() == Qt::Key_Escape) {
+        const QRectF dirtyBox = m_curItem->boundingBox();
         m_curItem->setMode(TextItem::Mode::Normal);
         context->uiContext()->keybindManager()->setEnabled(true);
         context->selectionContext()->setShouldRenderHandles(true);
@@ -262,24 +273,27 @@ void TextTool::keyPressed(ApplicationContext *context)
 
         QGuiApplication::inputMethod()->hide();
 
-        context->renderingContext()->cacheGrid().markAllDirty();
+        auto &transformer = context->spatialContext()->coordinateTransformer();
+        context->renderingContext()->cacheGrid().markDirty(transformer.worldToGrid(dirtyBox).toAlignedRect());
         context->renderingContext()->markForRender();
-        context->renderingContext()->markForUpdate();
+        context->renderingContext()->markForUpdate(textUpdateRegion(context, dirtyBox));
         return;
     }
     if (m_curItem->mode() != TextItem::Mode::Edit) {
         return;
     }
 
+    auto &spatial = *context->spatialContext();
+    const QRectF oldBox = m_curItem->boundingBox();
+    spatial.quadtree().deleteItem(m_curItem, false);
     processKey(ev);
     m_curItem->setDirty(true);
+    spatial.quadtree().insertItem(m_curItem, false);
 
-    context->spatialContext()->quadtree().deleteItem(m_curItem);
-    context->spatialContext()->quadtree().insertItem(m_curItem);
-
-    context->renderingContext()->cacheGrid().markAllDirty();
+    const QRectF dirtyBox = oldBox.united(m_curItem->boundingBox());
+    context->renderingContext()->cacheGrid().markDirty(spatial.coordinateTransformer().worldToGrid(dirtyBox).toAlignedRect());
     context->renderingContext()->markForRender();
-    context->renderingContext()->markForUpdate();
+    context->renderingContext()->markForUpdate(textUpdateRegion(context, dirtyBox));
     context->uiContext()->propertyBar()->updateToolProperties();
     QGuiApplication::inputMethod()->update(Qt::ImQueryInput);
 }
@@ -383,6 +397,9 @@ void TextTool::inputMethodInvoked(ApplicationContext *context)
     }
     const auto ev{context->uiContext()->appEvent()};
     auto &cursor = m_curItem->cursor();
+    auto &spatial = *context->spatialContext();
+    const QRectF oldBox = m_curItem->boundingBox();
+    spatial.quadtree().deleteItem(m_curItem, false);
 
     cursor.beginEditBlock(); // the whole block is treated as a single operation on undo/redo
 
@@ -400,12 +417,12 @@ void TextTool::inputMethodInvoked(ApplicationContext *context)
     cursor.endEditBlock();
 
     m_curItem->setDirty(true);
-    context->spatialContext()->quadtree().deleteItem(m_curItem);
-    context->spatialContext()->quadtree().insertItem(m_curItem);
+    spatial.quadtree().insertItem(m_curItem, false);
 
-    context->renderingContext()->cacheGrid().markAllDirty();
+    const QRectF dirtyBox = oldBox.united(m_curItem->boundingBox());
+    context->renderingContext()->cacheGrid().markDirty(spatial.coordinateTransformer().worldToGrid(dirtyBox).toAlignedRect());
     context->renderingContext()->markForRender();
-    context->renderingContext()->markForUpdate();
+    context->renderingContext()->markForUpdate(textUpdateRegion(context, dirtyBox));
 }
 
 QVariant TextTool::inputMethodQueryInvoked([[maybe_unused]] ApplicationContext *context, Qt::InputMethodQuery query)

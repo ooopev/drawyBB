@@ -60,11 +60,12 @@ void QuadTree::insertItem(const std::shared_ptr<Item> &item, bool updateOrder)
 
 bool QuadTree::insert(const std::shared_ptr<Item> &item, bool updateOrder)
 {
-    if (!m_boundingBox.intersects(item->boundingBox())) {
+    const QRectF itemBox = item->boundingBox();
+    if (!m_boundingBox.intersects(itemBox)) {
         return false;
     }
 
-    if (m_items.size() < m_capacity) {
+    if (m_items.size() < m_capacity && !m_topLeft) {
         m_items.push_back(item);
 
         if (updateOrder) {
@@ -79,21 +80,19 @@ bool QuadTree::insert(const std::shared_ptr<Item> &item, bool updateOrder)
         subdivide();
     }
 
-    bool inserted = false;
-    if (m_topLeft->insert(item, updateOrder)) {
-        inserted = true;
-    }
-    if (m_topRight->insert(item, updateOrder)) {
-        inserted = true;
-    }
-    if (m_bottomRight->insert(item, updateOrder)) {
-        inserted = true;
-    }
-    if (m_bottomLeft->insert(item, updateOrder)) {
-        inserted = true;
+    // Keep objects crossing a quadrant boundary in this node. Otherwise a
+    // long stroke can be duplicated into many descendants.
+    for (QuadTree *child : {m_topLeft.get(), m_topRight.get(), m_bottomRight.get(), m_bottomLeft.get()}) {
+        if (child->m_boundingBox.contains(itemBox)) {
+            return child->insert(item, updateOrder);
+        }
     }
 
-    return inserted;
+    m_items.push_back(item);
+    if (updateOrder) {
+        m_orderedList->insert(item);
+    }
+    return true;
 }
 
 void QuadTree::deleteItem(const std::shared_ptr<Item> &item, bool updateOrder)

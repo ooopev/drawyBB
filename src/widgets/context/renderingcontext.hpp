@@ -5,14 +5,17 @@
 #pragma once
 
 #include <QRect>
+#include <QPointF>
+#include <QSize>
 #include <QTimer>
+#include "libdrawywidgets_private_export.h"
 
 class Canvas;
 class ApplicationContext;
 class CacheGrid;
 class ItemCache;
 
-class RenderingContext : public QObject
+class LIBDRAWYWIDGETS_TESTS_EXPORT RenderingContext : public QObject
 {
     Q_OBJECT
 public:
@@ -26,6 +29,8 @@ public:
     void markForRender();
     void markForUpdate();
     void markForUpdate(const QRect &region);
+    [[nodiscard]] bool needsFullComposition(const QPointF &offset, qreal zoom, const QSize &size, bool handlesVisible) const;
+    void compositionCompleted(const QPointF &offset, qreal zoom, const QSize &size, bool handlesVisible);
 
     [[nodiscard]] qreal zoomFactor() const;
     void setZoomFactor(qreal newValue);
@@ -54,6 +59,11 @@ private:
     bool m_needsReRender{false};
     bool m_needsUpdate{false};
     QRect m_updateRegion;
+    QPointF m_composedOffset;
+    QSize m_composedSize;
+    qreal m_composedZoom{0};
+    bool m_hasComposedFrame{false};
+    bool m_composedHandles{false};
 
     std::unique_ptr<CacheGrid> m_cacheGrid{nullptr};
     std::unique_ptr<ItemCache> m_itemCache{nullptr};

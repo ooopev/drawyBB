@@ -5,11 +5,12 @@
 #pragma once
 
 #include <QPainter>
+#include "libdrawywidgets_private_export.h"
 #include <unordered_map>
 class Item;
 class CacheGrid;
 class ApplicationContext;
-class ItemCache
+class LIBDRAWYWIDGETS_TESTS_EXPORT ItemCache
 {
 public:
     explicit ItemCache(ApplicationContext *context);

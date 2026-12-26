@@ -6,6 +6,7 @@
 #include "common/boardappearance.hpp"
 
 #include <QResizeEvent>
+#include <QPaintEvent>
 #include <QScreen>
 #include <QShowEvent>
 #include <QCursor>
@@ -13,6 +14,15 @@
 #include <QLinearGradient>
 #include <QRadialGradient>
 #include <cmath>
+
+namespace
+{
+QRect cursorUpdateRect(const QPointF &pos)
+{
+    constexpr qreal radius = 12.0;
+    return QRectF(pos.x() - radius, pos.y() - radius, radius * 2, radius * 2).toAlignedRect();
+}
+}
 
 Canvas::Canvas(QWidget *parent)
     : QWidget{parent}
@@ -35,13 +45,6 @@ Canvas::Canvas(QWidget *parent)
     setContextMenuPolicy(Qt::CustomContextMenu);
 
     setAcceptDrops(true);
-    m_cursorPulseTimer.setInterval(16);
-    connect(&m_cursorPulseTimer, &QTimer::timeout, this, [this] {
-        update(QRectF(m_drawingCursorPos.x() - 32, m_drawingCursorPos.y() - 32, 64, 64).toAlignedRect());
-        if (m_cursorPulseClock.elapsed() >= 260) {
-            m_cursorPulseTimer.stop();
-        }
-    });
 }
 
 void Canvas::setDrawingCursorEnabled(bool enabled)
@@ -50,7 +53,6 @@ void Canvas::setDrawingCursorEnabled(bool enabled)
     m_drawingCursorEnabled = enabled;
     m_drawingCursorVisible = enabled && rect().contains(mapFromGlobal(QCursor::pos()));
     m_drawingCursorPos = mapFromGlobal(QCursor::pos());
-    if (!enabled) m_cursorPulseTimer.stop();
     update();
 }
 
@@ -60,15 +62,8 @@ void Canvas::updateDrawingCursor(const QPointF &pos)
     const QPointF oldPos = m_drawingCursorPos;
     m_drawingCursorPos = pos;
     m_drawingCursorVisible = true;
-    update(QRectF(oldPos.x() - 32, oldPos.y() - 32, 64, 64).toAlignedRect());
-    update(QRectF(pos.x() - 32, pos.y() - 32, 64, 64).toAlignedRect());
-}
-
-void Canvas::pulseDrawingCursor()
-{
-    if (!m_drawingCursorEnabled) return;
-    m_cursorPulseClock.restart();
-    m_cursorPulseTimer.start();
+    update(cursorUpdateRect(oldPos));
+    update(cursorUpdateRect(pos));
 }
 
 Canvas::~Canvas() = default;
@@ -104,7 +99,7 @@ void Canvas::setBoardBackground(const QString &mode, const QString &wallpaperPat
     m_backgroundCache = {};
 }
 
-void Canvas::paintBoardBackground()
+void Canvas::paintBoardBackground(const QRegion &region)
 {
     if (m_backgroundCache.size() != m_canvas->size()) {
         m_backgroundCache = QPixmap(m_canvas->size());
@@ -184,7 +179,13 @@ void Canvas::paintBoardBackground()
     }
 
     QPainter painter(m_canvas.get());
-    painter.drawPixmap(0, 0, m_backgroundCache);
+    if (region.isEmpty()) {
+        painter.drawPixmap(0, 0, m_backgroundCache);
+    } else {
+        for (const QRect &rect : region) {
+            painter.drawPixmap(rect, m_backgroundCache, rect);
+        }
+    }
 }
 
 void Canvas::setBoardGridEnabled(bool enabled)
@@ -192,7 +193,7 @@ void Canvas::setBoardGridEnabled(bool enabled)
     m_boardGridEnabled = enabled;
 }
 
-void Canvas::paintBoardGrid(const QPointF &worldOffset, qreal zoom)
+void Canvas::paintBoardGrid(const QPointF &worldOffset, qreal zoom, const QRegion &region)
 {
     if (!m_boardGridEnabled || zoom <= 0) return;
 
@@ -204,10 +205,13 @@ void Canvas::paintBoardGrid(const QPointF &worldOffset, qreal zoom)
     const bool showMinor = spacing * zoom >= 15.0;
     QPainter painter(m_canvas.get());
     painter.setRenderHint(QPainter::Antialiasing, false);
+    if (!region.isEmpty()) painter.setClipRegion(region);
 
-    const auto drawAxis = [&](qreal offset, int extent, bool vertical) {
-        const qint64 first = static_cast<qint64>(std::floor(offset / spacing));
-        const qint64 last = static_cast<qint64>(std::ceil((offset + extent / zoom) / spacing));
+    const QRect limits = region.isEmpty() ? m_canvas->rect() : region.boundingRect().intersected(m_canvas->rect());
+
+    const auto drawAxis = [&](qreal offset, int start, int end, bool vertical) {
+        const qint64 first = static_cast<qint64>(std::floor((offset + start / zoom) / spacing));
+        const qint64 last = static_cast<qint64>(std::ceil((offset + end / zoom) / spacing));
         for (qint64 index = first; index <= last; ++index) {
             const bool isMajor = index % 5 == 0;
             if (!showMinor && !isMajor) continue;
@@ -217,8 +221,8 @@ void Canvas::paintBoardGrid(const QPointF &worldOffset, qreal zoom)
             else painter.drawLine(QPointF(0, position), QPointF(m_canvas->width(), position));
         }
     };
-    drawAxis(worldOffset.x(), m_canvas->width(), true);
-    drawAxis(worldOffset.y(), m_canvas->height(), false);
+    drawAxis(worldOffset.x(), limits.left(), limits.right(), true);
+    drawAxis(worldOffset.y(), limits.top(), limits.bottom(), false);
 }
 
 void Canvas::setOverlayBg(const QColor &color)
@@ -275,38 +279,36 @@ QSize Canvas::dimensions() const
 }
 
 // PROTECTED
-void Canvas::paintEvent([[maybe_unused]] QPaintEvent *event)
+void Canvas::paintEvent(QPaintEvent *event)
 {
     QPainter painter{this};
     painter.scale(1.0 / m_scale, 1.0 / m_scale);
 
-    if (m_canvas) {
-        painter.setClipRegion(m_canvas->rect());
-        painter.drawPixmap(0, 0, *m_canvas);
-    }
-    if (m_overlay) {
-        painter.drawPixmap(0, 0, *m_overlay);
+    for (const QRect &exposed : event->region()) {
+        const QRect source = QRectF(exposed.x() * m_scale, exposed.y() * m_scale,
+                                    exposed.width() * m_scale, exposed.height() * m_scale)
+                                 .toAlignedRect()
+                                 .intersected(QRect(QPoint{}, dimensions()));
+        if (source.isEmpty()) continue;
+        if (m_canvas) painter.drawPixmap(QRectF(source), *m_canvas, QRectF(source));
+        if (m_overlay) painter.drawPixmap(QRectF(source), *m_overlay, QRectF(source));
     }
     if (m_drawingCursorEnabled && m_drawingCursorVisible) {
         painter.resetTransform();
         painter.setRenderHint(QPainter::Antialiasing);
-        const qreal progress = m_cursorPulseTimer.isActive() ? qMin(1.0, m_cursorPulseClock.elapsed() / 260.0) : 1.0;
-        const qreal radius = 7.0 + (1.0 - progress) * 4.0;
-        if (m_cursorPulseTimer.isActive()) {
-            painter.setBrush(Qt::NoBrush);
-            QColor ripple = BoardAppearance::accent();
-            ripple.setAlpha(qRound(190 * (1.0 - progress)));
-            painter.setPen(QPen(ripple, 2));
-            painter.drawEllipse(m_drawingCursorPos, 8.0 + progress * 16.0, 8.0 + progress * 16.0);
-        }
-        painter.setPen(QPen(QColor(18, 18, 18, 190), 3));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawEllipse(m_drawingCursorPos, radius, radius);
-        painter.setPen(QPen(QColor(255, 255, 255, 230), 1.5));
-        painter.drawEllipse(m_drawingCursorPos, radius, radius);
+        constexpr qreal glowRadius = 9.0;
+        QColor glow = BoardAppearance::accent();
+        glow.setAlpha(115);
+        QRadialGradient halo(m_drawingCursorPos, glowRadius);
+        halo.setColorAt(0.0, QColor(255, 255, 255, 175));
+        halo.setColorAt(0.25, glow);
+        glow.setAlpha(0);
+        halo.setColorAt(1.0, glow);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(255, 255, 255, 230));
-        painter.drawEllipse(m_drawingCursorPos, 1.5, 1.5);
+        painter.setBrush(halo);
+        painter.drawEllipse(m_drawingCursorPos, glowRadius, glowRadius);
+        painter.setBrush(QColor(255, 255, 255, 245));
+        painter.drawEllipse(m_drawingCursorPos, 2.0, 2.0);
     }
 }
 
@@ -332,7 +334,6 @@ void Canvas::showEvent(QShowEvent *event)
 void Canvas::mousePressEvent(QMouseEvent *event)
 {
     updateDrawingCursor(event->position());
-    if (event->button() == Qt::LeftButton) pulseDrawingCursor();
     Q_EMIT mousePressed(event);
     QWidget::mousePressEvent(event);
 }
@@ -347,7 +348,6 @@ void Canvas::mouseMoveEvent(QMouseEvent *event)
 void Canvas::mouseReleaseEvent(QMouseEvent *event)
 {
     updateDrawingCursor(event->position());
-    if (event->button() == Qt::LeftButton) pulseDrawingCursor();
     Q_EMIT mouseReleased(event);
     QWidget::mouseReleaseEvent(event);
 }
@@ -396,7 +396,7 @@ void Canvas::leaveEvent(QEvent *event)
 {
     if (m_drawingCursorVisible) {
         m_drawingCursorVisible = false;
-        update(QRectF(m_drawingCursorPos.x() - 32, m_drawingCursorPos.y() - 32, 64, 64).toAlignedRect());
+        update(cursorUpdateRect(m_drawingCursorPos));
     }
     Q_EMIT leave(event);
     QWidget::leaveEvent(event);

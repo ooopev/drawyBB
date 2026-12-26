@@ -7,14 +7,15 @@
 #include <QPixmap>
 #include <QPoint>
 #include <limits>
+#include "libdrawywidgets_private_export.h"
 
 class CacheGrid;
 
 // Based on LRU cache
-class CacheCell
+class LIBDRAWYWIDGETS_TESTS_EXPORT CacheCell
 {
 public:
-    explicit CacheCell(const QPoint &point, const QSize &size);
+    explicit CacheCell(const QPoint &point, const QSize &size, const QPoint &origin = {});
     ~CacheCell();
 
     [[nodiscard]] const QSize &cellSize() const;
@@ -29,6 +30,7 @@ public:
 
 private:
     QPoint m_point;
+    QPoint m_origin;
     std::unique_ptr<QPixmap> m_pixmap{nullptr};
     std::weak_ptr<CacheCell> nextCell;
     std::weak_ptr<CacheCell> prevCell;
@@ -40,10 +42,10 @@ private:
     friend CacheGrid;
 };
 
-class CacheGrid
+class LIBDRAWYWIDGETS_TESTS_EXPORT CacheGrid
 {
 public:
-    explicit CacheGrid(int maxSize, const QSize &cellSize);
+    explicit CacheGrid(int maxSize, const QSize &cellSize, const QPoint &origin = {});
     ~CacheGrid();
 
     [[nodiscard]] QList<std::shared_ptr<CacheCell>> queryCells(const QRect &rect);
@@ -66,6 +68,7 @@ private:
     std::shared_ptr<CacheCell> m_tailCell{std::make_shared<CacheCell>(QPoint{0, 0}, QSize{0, 0})};
 
     QSize m_cellSize;
+    QPoint m_origin;
     int m_curSize{0};
     int m_maxSize{0};
 

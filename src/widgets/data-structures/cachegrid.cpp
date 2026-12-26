@@ -7,8 +7,9 @@
 #include "drawy_debug.h"
 #include <QPainter>
 
-CacheCell::CacheCell(const QPoint &point, const QSize &size)
+CacheCell::CacheCell(const QPoint &point, const QSize &size, const QPoint &origin)
     : m_point{point}
+    , m_origin{origin}
     , m_pixmap{std::make_unique<QPixmap>(size)}
     , m_dirty{true}
     , m_size{size}
@@ -49,7 +50,7 @@ QRect CacheCell::rect() const
 {
     const int cellW{cellSize().width()};
     const int cellH{cellSize().height()};
-    const QPoint cellPos{point().x() * cellW, point().y() * cellH};
+    const QPoint cellPos{m_origin.x() + point().x() * cellW, m_origin.y() + point().y() * cellH};
     return {cellPos.x(), cellPos.y(), cellW, cellH};
 }
 
@@ -63,8 +64,9 @@ const QSize &CacheCell::cellSize() const
     return m_size;
 }
 
-CacheGrid::CacheGrid(int maxSize, const QSize &cellSize)
+CacheGrid::CacheGrid(int maxSize, const QSize &cellSize, const QPoint &origin)
     : m_cellSize{cellSize}
+    , m_origin{origin}
 {
     m_headCell->nextCell = m_tailCell;
     m_tailCell->prevCell = m_headCell;
@@ -82,8 +84,8 @@ CacheGrid::~CacheGrid()
 
 QList<std::shared_ptr<CacheCell>> CacheGrid::queryCells(const QRect &rect)
 {
-    const QPoint topLeft{rect.topLeft()};
-    const QPoint bottomRight{rect.bottomRight()};
+    const QPoint topLeft{rect.topLeft() - m_origin};
+    const QPoint bottomRight{rect.bottomRight() - m_origin};
 
     auto floorDivide = [](int first, int second) -> int {
         int result{first / second};
@@ -140,8 +142,8 @@ void CacheGrid::setBounds(const QRect &rect)
         return result;
     };
 
-    const QPoint topLeft{rect.topLeft()};
-    const QPoint bottomRight{rect.bottomRight()};
+    const QPoint topLeft{rect.topLeft() - m_origin};
+    const QPoint bottomRight{rect.bottomRight() - m_origin};
     m_cellMinBoundX = floorDivide(topLeft.x(), m_cellSize.width());
     m_cellMinBoundY = floorDivide(topLeft.y(), m_cellSize.height());
     m_cellMaxBoundX = floorDivide(bottomRight.x(), m_cellSize.width());
@@ -150,9 +152,12 @@ void CacheGrid::setBounds(const QRect &rect)
 
 void CacheGrid::markDirty(const QRect &rect)
 {
-    const QList<std::shared_ptr<CacheCell>> dirtyCells{queryCells(rect)};
-    for (const std::shared_ptr<CacheCell> &cell : dirtyCells) {
-        cell->setDirty(true);
+    // Cells outside the cache are already dirty when created. Do not allocate
+    // or evict pixmaps just to invalidate a large object bounding box.
+    for (const auto &cell : std::as_const(m_grid)) {
+        if (cell->rect().intersects(rect)) {
+            cell->setDirty(true);
+        }
     }
 }
 
@@ -173,7 +178,7 @@ std::shared_ptr<CacheCell> CacheGrid::cell(const QPoint &point)
             m_curSize--;
         }
 
-        cur = std::make_shared<CacheCell>(point, m_cellSize);
+        cur = std::make_shared<CacheCell>(point, m_cellSize, m_origin);
         m_grid[point] = cur;
         m_curSize++;
     } else {

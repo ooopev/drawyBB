@@ -72,6 +72,7 @@ Canvas *RenderingContext::canvas() const
 void RenderingContext::setCanvasBackground(const QColor &color)
 {
     m_canvas->setCanvasBg(color);
+    m_hasComposedFrame = false;
     cacheGrid().markAllDirty();
     markForRender();
     markForUpdate();
@@ -160,6 +161,7 @@ int RenderingContext::fps() const
 
 void RenderingContext::canvasResized()
 {
+    m_hasComposedFrame = false;
     const QSize &cellSize{cacheGrid().cellSize()};
     const int width{m_canvas->dimensions().width()};
     const int height{m_canvas->dimensions().height()};
@@ -186,18 +188,40 @@ void RenderingContext::markForRender()
 void RenderingContext::markForUpdate()
 {
     m_needsUpdate = true;
+    m_updateRegion = {};
     if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
 }
 
 void RenderingContext::markForUpdate(const QRect &region)
 {
+    if (region.isEmpty()) return;
+    if (!m_needsUpdate) {
+        m_updateRegion = region;
+    } else if (!m_updateRegion.isEmpty()) {
+        m_updateRegion |= region;
+    }
     m_needsUpdate = true;
-    m_updateRegion = region;
     if (!m_frameTimer.isActive()) m_frameTimer.start(1000 / qMax(1, fps()));
+}
+
+bool RenderingContext::needsFullComposition(const QPointF &offset, qreal zoom, const QSize &size, bool handlesVisible) const
+{
+    return !m_hasComposedFrame || m_composedOffset != offset || !qFuzzyCompare(m_composedZoom, zoom) || m_composedSize != size ||
+        m_composedHandles || handlesVisible;
+}
+
+void RenderingContext::compositionCompleted(const QPointF &offset, qreal zoom, const QSize &size, bool handlesVisible)
+{
+    m_composedOffset = offset;
+    m_composedZoom = zoom;
+    m_composedSize = size;
+    m_composedHandles = handlesVisible;
+    m_hasComposedFrame = true;
 }
 
 void RenderingContext::reset()
 {
+    m_hasComposedFrame = false;
     setZoomFactor(1.0);
     cacheGrid().markAllDirty();
     itemCache().clear();

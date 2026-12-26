@@ -6,11 +6,11 @@
 
 #include <QNativeGestureEvent>
 #include <QPainter>
+#include <QRegion>
 #include <QWidget>
-#include <QElapsedTimer>
-#include <QTimer>
+#include "libdrawywidgets_private_export.h"
 
-class Canvas : public QWidget
+class LIBDRAWYWIDGETS_TESTS_EXPORT Canvas : public QWidget
 {
     Q_OBJECT
 
@@ -25,7 +25,7 @@ public:
     [[nodiscard]] QColor overlayBg() const;
     void setCanvasBg(const QColor &color);
     void setBoardBackground(const QString &mode, const QString &wallpaperPath);
-    void paintBoardBackground();
+    void paintBoardBackground(const QRegion &region = {});
     void setOverlayBg(const QColor &color);
 
     [[nodiscard]] qreal scale() const;
@@ -33,7 +33,7 @@ public:
 
     void paintCanvas(const std::function<void(QPainter &)> &paintFunc);
     void paintOverlay(const std::function<void(QPainter &)> &paintFunc);
-    void paintBoardGrid(const QPointF &worldOffset, qreal zoom);
+    void paintBoardGrid(const QPointF &worldOffset, qreal zoom, const QRegion &region = {});
     void setBoardGridEnabled(bool enabled);
     void setDrawingCursorEnabled(bool enabled);
 
@@ -100,11 +100,7 @@ private:
     bool m_drawingCursorEnabled{false};
     bool m_drawingCursorVisible{false};
     QPointF m_drawingCursorPos;
-    QElapsedTimer m_cursorPulseClock;
-    QTimer m_cursorPulseTimer;
-
     void updateDrawingCursor(const QPointF &pos);
-    void pulseDrawingCursor();
 
     void resize();
 };

@@ -24,4 +24,5 @@ private Q_SLOTS:
     void shouldTestPressureSimulation();
     void shouldTestNeedsCaching();
     void shouldTestTransformHandlers();
+    void shouldFinalizeLongStrokeAfterBufferFlushes();
 };

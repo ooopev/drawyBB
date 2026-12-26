@@ -133,4 +133,18 @@ void FreeformItemTest::shouldTestTransformHandlers()
     QVERIFY(i2.transformHandlers().count() > 1);
 }
 
+void FreeformItemTest::shouldFinalizeLongStrokeAfterBufferFlushes()
+{
+    FreeformItem item;
+    for (int i = 0; i < 201; ++i) {
+        item.addPoint(QPointF(i, 20 + i % 3), 1.0);
+    }
+
+    item.finalizeStroke();
+    QCOMPARE(item.size(), 201);
+    QVERIFY(item.boundingBox().intersects(QRectF(100, 15, 10, 10)));
+    item.finalizeStroke();
+    QCOMPARE(item.size(), 201);
+}
+
 #include "moc_freeformitemtest.cpp"

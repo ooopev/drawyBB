@@ -31,7 +31,7 @@ int FreeformItem::minPointDistance()
 void FreeformItem::addPoint(const QPointF &point, const qreal pressure)
 {
     if (m_pointBuffer.size() >= m_maxBufferSize) {
-        finalizeStroke();
+        flushPointBuffer();
     }
 
     m_pointBuffer.push_back(point);
@@ -40,10 +40,17 @@ void FreeformItem::addPoint(const QPointF &point, const qreal pressure)
     setDirty(true);
 }
 
-void FreeformItem::finalizeStroke()
+void FreeformItem::flushPointBuffer()
 {
-    if (m_pointBuffer.empty()) {
+    if (m_pointBuffer.empty() || (m_points.size() > 0 && m_pointBuffer.size() == 1)) {
         return;
+    }
+
+    qreal lastPressure = m_pressureBuffer.back();
+    if (m_simulatePressure && m_pointBuffer.size() > 1) {
+        const qreal thickness = property(Property::Type::StrokeWidth).value<qreal>();
+        const auto strokePoints = Common::Utils::Freehand::getStrokePoints(m_pointBuffer, m_pressureBuffer, true, thickness);
+        if (!strokePoints.empty()) lastPressure = strokePoints.back().pressure;
     }
 
     if (m_points.empty()) {
@@ -57,14 +64,23 @@ void FreeformItem::finalizeStroke()
     m_pointBuffer.clear();
     m_pressureBuffer.clear();
 
-    const qreal thickness{property(Property::Type::StrokeWidth).value<qreal>()};
-
-    qreal lastPressure{1.0};
-
-    m_path = Common::Utils::Freehand::getStroke(m_points, m_pressures, m_simulatePressure, thickness, lastPressure);
-
     m_pointBuffer.push_back(m_points.back());
     m_pressureBuffer.push_back(lastPressure);
+}
+
+void FreeformItem::finalizeStroke()
+{
+    if (m_pointBuffer.empty() || (m_pointBuffer.size() == 1 && !m_path.isEmpty())) {
+        return;
+    }
+
+    flushPointBuffer();
+    if (m_points.empty()) return;
+
+    const qreal thickness{property(Property::Type::StrokeWidth).value<qreal>()};
+    qreal lastPressure{1.0};
+    m_path = Common::Utils::Freehand::getStroke(m_points, m_pressures, m_simulatePressure, thickness, lastPressure);
+    m_pressureBuffer[0] = lastPressure;
 
     m_path.setCachingEnabled(true);
 

@@ -16,7 +16,7 @@ Page::Page(ApplicationContext *context)
 {
     if (m_applicationContext) {
         auto canvas{m_applicationContext->renderingContext()->canvas()};
-        m_quadtree = std::make_unique<QuadTree>(QRect{{0, 0}, canvas->sizeHint()}, 10000);
+        m_quadtree = std::make_unique<QuadTree>(QRect{{0, 0}, canvas->sizeHint()}, 64);
         m_commandHistory = std::make_unique<CommandHistory>(m_applicationContext);
     }
 }
