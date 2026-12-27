@@ -12,7 +12,9 @@
 #include <KStyleManager>
 #include <QTimer>
 #include <QMessageLogger>
+#include <QMouseEvent>
 #include <QPaintEvent>
+#include <QTabletEvent>
 
 #include <memory>
 
@@ -73,11 +75,22 @@ public:
         const qint64 elapsed = PerfTrace::nowNs() - started;
         if (type == QEvent::Paint && activePaintWork) activePaintWork->paintNs += elapsed;
         if (type == QEvent::UpdateRequest) activePaintWork = previousPaintWork;
-        if (elapsed >= PerfTrace::thresholdNs()) {
+        const bool inputEdge = qstrcmp(receiverClass, "Canvas") == 0
+            && (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
+                || type == QEvent::TabletPress || type == QEvent::TabletRelease);
+        if (inputEdge || elapsed >= PerfTrace::thresholdNs()) {
             auto log = QMessageLogger(__FILE__, __LINE__, Q_FUNC_INFO, "org.kde.drawy.performance").warning().nospace();
             log
-                << "stage=qt_event total_ms=" << PerfTrace::milliseconds(elapsed)
+                << "stage=" << (inputEdge ? "input_event" : "qt_event")
+                << " total_ms=" << PerfTrace::milliseconds(elapsed)
                 << " event_type=" << int(type) << " receiver=" << receiverClass;
+            if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease) {
+                const auto *mouse = static_cast<QMouseEvent *>(event);
+                log << " button=" << int(mouse->button()) << " buttons=" << int(mouse->buttons());
+            } else if (type == QEvent::TabletPress || type == QEvent::TabletRelease) {
+                const auto *tablet = static_cast<QTabletEvent *>(event);
+                log << " button=" << int(tablet->button()) << " buttons=" << int(tablet->buttons());
+            }
             if (type == QEvent::UpdateRequest) {
                 log << " widget_paint_ms=" << PerfTrace::milliseconds(work.paintNs)
                     << " other_ms=" << PerfTrace::milliseconds(elapsed - work.paintNs)

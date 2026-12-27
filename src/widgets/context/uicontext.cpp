@@ -7,6 +7,7 @@
 #include "applicationcontext.hpp"
 #include "canvas/canvas.hpp"
 #include "common/constants.hpp"
+#include "common/perftrace.hpp"
 #include "common/utils/spellcheckhighlighter.hpp"
 #include "components/bottomleftwidgets.hpp"
 #include "components/frame.hpp"
@@ -18,6 +19,7 @@
 #include "data-structures/cachegrid.hpp"
 #include "data-structures/quadtree.hpp"
 #include "drawy_debug.h"
+#include "drawy_perf_debug.h"
 #include "drawyglobalconfig.h"
 #include "event/event.hpp"
 #include "iconmanager/iconmanager.hpp"
@@ -226,6 +228,11 @@ void UIContext::toolChanged(Tool &tool)
     canvas->setDrawingCursorEnabled(tool.type() == Tool::Type::Freeform || tool.type() == Tool::Type::Highlighter
                                     || tool.type() == Tool::Type::Line || tool.type() == Tool::Type::Arrow);
     canvas->setCursor(tool.cursor());
+    if (PerfTrace::enabled()) {
+        qCWarning(DRAWY_PERF_LOG).nospace()
+            << "stage=tool_change type=" << int(tool.type())
+            << " cursor_shape=" << int(canvas->cursor().shape());
+    }
     canvas->setFocus(Qt::OtherFocusReason);
 
     renderingContext->markForUpdate();
