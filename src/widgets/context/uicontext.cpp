@@ -223,7 +223,8 @@ void UIContext::toolChanged(Tool &tool)
     }
 
     m_lastTool = &tool;
-    canvas->setDrawingCursorEnabled(tool.type() == Tool::Type::Freeform || tool.type() == Tool::Type::Highlighter || tool.type() == Tool::Type::Line);
+    canvas->setDrawingCursorEnabled(tool.type() == Tool::Type::Freeform || tool.type() == Tool::Type::Highlighter
+                                    || tool.type() == Tool::Type::Line || tool.type() == Tool::Type::Arrow);
     canvas->setCursor(tool.cursor());
     canvas->setFocus(Qt::OtherFocusReason);
 
